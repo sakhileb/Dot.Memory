@@ -19,7 +19,7 @@ class LoopApiTest extends TestCase
 
     private function actingAsService(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create(), ['*']);
     }
 
     /**

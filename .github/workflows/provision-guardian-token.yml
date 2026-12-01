@@ -15,6 +15,16 @@ on:
       token_hash:
         description: 'sha256 hex of the locally generated token plaintext'
         required: true
+      profile:
+        description: 'Ability profile from config/memory_api.php (EA-2: least privilege, never a wildcard)'
+        required: true
+        type: choice
+        default: guardian
+        options: [guardian, central, reporter, reader]
+      days:
+        description: 'Days until the token expires (1-730)'
+        required: true
+        default: '365'
 
 jobs:
   provision:
@@ -37,16 +47,30 @@ jobs:
           printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
 
       - name: Provision
+        env:
+          IN_TOKEN_HASH: ${{ github.event.inputs.token_hash }}
+          IN_PROFILE: ${{ github.event.inputs.profile }}
+          IN_DAYS: ${{ github.event.inputs.days }}
         run: |
+          # Validate on the runner before anything reaches the remote command line (no shell metacharacters can pass).
+          printf '%s' "$IN_TOKEN_HASH" | grep -Eq '^[0-9a-f]{64}$' || { echo "token_hash must be 64 lowercase hex characters"; exit 1; }
+          printf '%s' "$IN_PROFILE" | grep -Eq '^(guardian|central|reporter|reader)$' || { echo "unknown profile"; exit 1; }
+          printf '%s' "$IN_DAYS" | grep -Eq '^[0-9]{1,3}$' || { echo "days must be 1-730"; exit 1; }
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
               DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}" \
-              TOKEN_HASH="${{ github.event.inputs.token_hash }}" \
+              TOKEN_HASH="$IN_TOKEN_HASH" \
+              PROFILE="$IN_PROFILE" \
+              DAYS="$IN_DAYS" \
               'bash -s' <<'PROVISION'
           set -euo pipefail
           cd "$DEPLOY_PATH"
           PHP=php
 
+          if ! printf '%s' "$DAYS" | grep -Eq '^[0-9]{1,3}$' || [ "$DAYS" -lt 1 ] || [ "$DAYS" -gt 730 ]; then
+            echo "days must be a whole number from 1 to 730" >&2
+            exit 1
+          fi
           if ! printf '%s' "$TOKEN_HASH" | grep -Eq '^[0-9a-f]{64}$'; then
             echo "token_hash must be 64 lowercase hex characters" >&2
             exit 1
@@ -67,9 +91,17 @@ jobs:
           $token = $user->tokens()->create([
               'name' => 'dot-guardian',
               'token' => $hash,
-              'abilities' => ['*'],
+              'abilities' => (function () {
+                  $abilities = config('memory_api.profiles.'.getenv('PROFILE'));
+                  if (! is_array($abilities) || $abilities === [] || in_array('*', $abilities, true)) {
+                      throw new RuntimeException('unknown or wildcard profile');
+                  }
+                  return $abilities;
+              })(),
+              'expires_at' => now()->addDays((int) getenv('DAYS')),
           ]);
           echo 'TOKEN_ID='.$token->id.PHP_EOL;
+          echo 'ABILITIES='.implode(',', $token->abilities).' EXPIRES='.$token->expires_at->toDateString().PHP_EOL;
           PHPEOF
 
           $PHP artisan tinker --execute 'require getenv("HOME")."/tmp/guardian-token.php";'

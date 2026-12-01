@@ -30,7 +30,7 @@ class PersonSubjectAccessTest extends TestCase
     {
         parent::setUp();
         $this->useSecret();
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create(), ['*']);
     }
 
     private function consent(string $uuid, bool $granted = true): void

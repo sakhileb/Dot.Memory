@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Ops;
 
 use App\Http\Controllers\Controller;
 use App\Models\OpsIncident;
+use App\Services\Api\ApiWriter;
+use App\Services\Api\RecordRevisions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,8 @@ use Illuminate\Support\Facades\DB;
  */
 class OpsIncidentController extends Controller
 {
+    public function __construct(private readonly RecordRevisions $revisions) {}
+
     /**
      * Create (or idempotently upsert by incident_uid) one incident archive.
      */
@@ -47,13 +51,16 @@ class OpsIncidentController extends Controller
             ->where('incident_uid', $validated['incident_uid'])
             ->first();
 
-        if ($existing !== null) {
-            $existing->update($validated);
+        $writer = ApiWriter::of($request);
 
-            return response()->json(['data' => $existing->refresh()], 200);
+        // Only the service that wrote an incident may change it; the previous values are kept (EA-2).
+        if ($existing !== null) {
+            return response()->json(['data' => $this->revisions->update($existing, $existing->incident_uid, $validated, $writer)], 200);
         }
 
-        $incident = OpsIncident::query()->create($validated);
+        $incident = new OpsIncident($validated);
+        $incident->setAttribute('writer', $writer);
+        $incident->save();
 
         return response()->json(['data' => $incident], 201);
     }
@@ -78,9 +85,7 @@ class OpsIncidentController extends Controller
             'record' => 'nullable|array',
         ]);
 
-        $incident->update($validated);
-
-        return response()->json(['data' => $incident->refresh()]);
+        return response()->json(['data' => $this->revisions->update($incident, $incidentUid, $validated, ApiWriter::of($request))]);
     }
 
     /**
