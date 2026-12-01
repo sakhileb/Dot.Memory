@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use App\Notifications\OperatorAlert;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schedule;
 use Tests\TestCase;
 
@@ -47,6 +51,43 @@ class BackupSqliteDatabaseTest extends TestCase
         $remaining = array_map('basename', glob($backups.'/memory-*.sqlite') ?: []);
         sort($remaining);
         $this->assertSame(['memory-2020-01-03.sqlite', basename($today)], $remaining);
+    }
+
+    public function test_a_failed_backup_alerts_the_operators_and_still_fails(): void
+    {
+        Notification::fake();
+        $dir = sys_get_temp_dir().'/memory-backup-'.uniqid();
+        mkdir($dir);
+        touch($dir.'/backups'); // a file where the backup folder should be: the copy cannot be written
+        $db = $dir.'/database.sqlite';
+        touch($db);
+
+        config()->set('database.default', 'sqlite');
+        config()->set('database.connections.sqlite.database', $db);
+        DB::purge('sqlite');
+        $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+        $operator = User::factory()->create();
+        $this->app->useStoragePath($dir);
+
+        $this->artisan('memory:backup-database')->assertFailed();
+
+        Notification::assertSentTo($operator, OperatorAlert::class, fn ($n) => $n->kind === 'backup-failed');
+    }
+
+    public function test_a_failing_alert_never_hides_the_backup_result(): void
+    {
+        $dir = sys_get_temp_dir().'/memory-backup-'.uniqid();
+        mkdir($dir);
+        touch($dir.'/backups');
+        $db = $dir.'/database.sqlite';
+        touch($db); // no users table at all: the alert cannot even find its recipients
+
+        config()->set('database.default', 'sqlite');
+        config()->set('database.connections.sqlite.database', $db);
+        DB::purge('sqlite');
+        $this->app->useStoragePath($dir);
+
+        $this->artisan('memory:backup-database')->assertFailed();
     }
 
     public function test_it_does_nothing_for_an_in_memory_database(): void
