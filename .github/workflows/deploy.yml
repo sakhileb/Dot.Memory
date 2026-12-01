@@ -79,6 +79,17 @@ jobs:
           # Maintenance mode only for the risky window (migrations).
           $PHP artisan down --retry=30 || true
 
+          # ---- pre-migration backup (EA-1, O-02). The release still on disk takes a consistent copy of the SQLite
+          # database (online backup API) BEFORE any new code or migration touches it. No copy, no deploy: the site
+          # comes back up on the old release and the run fails. Off-host encrypted copies stay with InfoDot's
+          # backups.yml (keys=memory), which is run and verified before every deploy.
+          if ! $PHP artisan memory:backup-database --keep=30; then
+            echo "::error::pre-migration backup failed; nothing was changed, the old release is back up."
+            $PHP artisan up || true
+            exit 1
+          fi
+          echo "== pre-migration backup: $(ls -1t storage/backups/memory-*.sqlite 2>/dev/null | head -1 | xargs -r basename || echo 'none (database is not SQLite)')"
+
           git reset --hard origin/main
           composer install --no-interaction --optimize-autoloader --no-dev
 
@@ -179,10 +190,23 @@ jobs:
           [ -n "$KEY" ] && [ "$KEY" != "/" ] || { echo "::error::cannot work out the app folder name; the probe did not run"; exit 1; }
           EXPOSED=0
           UNREACHED=0
+          # The host's bot protection can answer a runner with a 200 HTML challenge page (seen 2026-11-27: every path
+          # "200" from the runner, 403/404 from outside). A real leak of these files is never text/html (.env and the
+          # log are text/plain, the database is binary, composer.json is JSON), so a 200 is re-asked with a browser
+          # User-Agent and only a non-HTML 200 counts as exposed. An HTML 200 is reported as unverified, not ignored.
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+          CHALLENGED=0
           for P in .env .env.bak-secrets artisan composer.json composer.lock database/database.sqlite storage/logs/laravel.log vendor/autoload.php phpunit.xml; do
             CODE=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$SITE_URL/$KEY/$P" || true)
+            if [ "$CODE" = "200" ]; then
+              OUT=$(curl -s -o /dev/null -m 15 -A "$UA" -w '%{http_code} %{content_type}' "$SITE_URL/$KEY/$P" || true)
+              CODE="${OUT%% *}"
+              case "$CODE:${OUT#* }" in
+                200:text/html*) echo "::warning::/$KEY/$P answered 200 text/html (bot challenge page, not the file); unverified from the runner"; CHALLENGED=$((CHALLENGED + 1)); continue ;;
+              esac
+            fi
             case "$CODE" in
-              200) echo "::error::EXPOSED /$KEY/$P answered 200"; EXPOSED=1 ;;
+              200) echo "::error::EXPOSED /$KEY/$P answered 200 with a non-HTML body"; EXPOSED=1 ;;
               000) echo "000 /$KEY/$P (no answer)"; UNREACHED=$((UNREACHED + 1)) ;;
               *) echo "$CODE /$KEY/$P" ;;
             esac
@@ -192,4 +216,5 @@ jobs:
             echo "::error::The application folder is readable over HTTP (database, logs or vendor/ may be downloadable). Run the App Folder Guard workflow in InfoDot (mode apply) or add the deny file by hand, then re-run."
             exit 1
           fi
-          echo "== App-folder probe: no sensitive path answered 200 ($((9 - UNREACHED)) of 9 paths verified)."
+          [ "$CHALLENGED" -eq 0 ] || echo "::warning::$CHALLENGED path(s) got the host's challenge page; check them from outside (curl -A browser) if in doubt."
+          echo "== App-folder probe: no sensitive file was served ($((9 - UNREACHED - CHALLENGED)) of 9 paths verified directly)."

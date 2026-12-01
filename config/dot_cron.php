@@ -14,6 +14,15 @@ return [
         'heartbeat',
     ],
 
-    // This platform's scheduled jobs that send email or notifications (matched against the command or name).
-    'essential' => [],
+    // This platform's scheduled jobs that keep running while the order is in force (matched against the command
+    // or name). Dot.Memory sends no scheduled email, so the list holds the two jobs the owner approved with EA-1
+    // (2026-12-01) as exceptions, both once a day and light:
+    //   participation:prune     the POPIA retention sweep promised in docs/participation-api.md; pausing it means
+    //                           personal participation rows outlive their retention window.
+    //   memory:backup-database  the nightly on-host copy of the SQLite store the whole ecosystem's memory lives in.
+    // Never let this list fall back to empty without the owner saying so: EssentialCronTest checks both are here.
+    'essential' => [
+        'participation:prune',
+        'memory:backup-database',
+    ],
 ];
