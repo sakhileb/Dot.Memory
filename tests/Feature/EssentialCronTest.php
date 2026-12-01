@@ -38,6 +38,34 @@ class EssentialCronTest extends TestCase
         $this->assertNotEmpty(EssentialCron::needles());
     }
 
+    public function test_retention_and_backup_keep_running_while_essential_only_is_on(): void
+    {
+        config(['dot_cron.essential_only' => true]);
+        $schedule = app(Schedule::class);
+        EssentialCron::apply($schedule);
+
+        $kept = collect($schedule->events())
+            ->filter(fn ($event) => $event->filtersPass($this->app))
+            ->map(fn ($event) => strtolower(($event->command ?? '').' '.($event->description ?? '')));
+
+        foreach (['participation:prune', 'memory:backup-database', 'scheduler-heartbeat'] as $job) {
+            $this->assertTrue(
+                $kept->contains(fn (string $label): bool => str_contains($label, $job)),
+                "{$job} must keep running under the essential-only cron order."
+            );
+        }
+
+        $this->assertFalse(
+            $kept->contains(fn (string $label): bool => str_contains($label, 'memory:scan-sla-breaches')),
+            'The SLA scan sends nothing and stays paused under the order.'
+        );
+    }
+
+    public function test_the_essential_list_is_never_empty(): void
+    {
+        $this->assertNotEmpty(config('dot_cron.essential'), 'An empty essential list pauses the POPIA retention sweep.');
+    }
+
     public function test_the_status_command_reports_the_switch(): void
     {
         config(['dot_cron.essential_only' => false]);

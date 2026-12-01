@@ -1,0 +1,56 @@
+name: Token Inventory
+
+# Read-only: which API tokens exist on production, so scoping them (EA-2) cannot cut off a live caller.
+# Prints metadata only: token id, name, whether its owner is a service account or a person, abilities,
+# last use and expiry. Never a token value, hash, email address or user name. Fixed command on purpose:
+# this workflow must never become a general remote shell. The repository is public, so this is all
+# anyone can read in the run log.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: List API token metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Inventory
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+              "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+              DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}" \
+              'bash -s' <<'INVENTORY'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          mkdir -p "$HOME/tmp"
+          cat > "$HOME/tmp/token-inventory.php" <<'PHPEOF'
+          <?php
+          $rows = \Laravel\Sanctum\PersonalAccessToken::query()->with('tokenable')->orderBy('id')->get();
+          echo 'tokens='.$rows->count().PHP_EOL;
+          foreach ($rows as $t) {
+              $owner = $t->tokenable;
+              $kind = $owner === null ? 'orphan' : (str_ends_with((string) $owner->email, '@service.dot') ? 'service' : 'person');
+              echo implode(' | ', [
+                  'id='.$t->id,
+                  'name='.preg_replace('/[^a-z0-9:_-]/i', '?', (string) $t->name),
+                  'owner='.$kind,
+                  'abilities='.implode(',', (array) $t->abilities),
+                  'last_used='.($t->last_used_at?->toDateString() ?? 'never'),
+                  'expires='.($t->expires_at?->toDateString() ?? 'never'),
+              ]).PHP_EOL;
+          }
+          PHPEOF
+          php artisan tinker --execute 'require getenv("HOME")."/tmp/token-inventory.php";'
+          rm -f "$HOME/tmp/token-inventory.php"
+          INVENTORY
