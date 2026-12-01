@@ -1,0 +1,4 @@
+/* EA-8: utilities for the signed-in console, built by Vite with tailwind.shell.config.js (no runtime CDN). */
+@config "../../tailwind.shell.config.js";
+@tailwind components;
+@tailwind utilities;

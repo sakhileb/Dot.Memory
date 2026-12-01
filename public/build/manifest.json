@@ -1,11 +1,20 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-BwctdaRb.css",
+    "file": "assets/app-MQlfq_ph.css",
     "name": "app",
     "names": [
       "app.css"
     ],
     "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/css/shell.css": {
+    "file": "assets/shell-BMpMICp9.css",
+    "name": "shell",
+    "names": [
+      "shell.css"
+    ],
+    "src": "resources/css/shell.css",
     "isEntry": true
   },
   "resources/js/app.js": {

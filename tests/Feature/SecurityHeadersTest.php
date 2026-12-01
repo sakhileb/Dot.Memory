@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -9,6 +11,8 @@ use Tests\TestCase;
 /** Baseline browser protections are on every response, the policy only reports, and violation reports are accepted safely. */
 class SecurityHeadersTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_every_response_carries_the_enforced_baseline_headers(): void
     {
         $r = $this->get('/');
@@ -42,22 +46,80 @@ class SecurityHeadersTest extends TestCase
         $this->get('/__strict')->assertHeader('X-Frame-Options', 'DENY');
     }
 
-    public function test_the_content_security_policy_only_reports_and_names_the_origins_the_pages_use(): void
+    public function test_the_content_security_policy_is_enforced_with_a_script_nonce_and_names_the_origins_the_pages_use(): void
     {
         $r = $this->get('/');
 
-        $this->assertFalse($r->headers->has('Content-Security-Policy'), 'nothing is enforced yet');
-        $policy = (string) $r->headers->get('Content-Security-Policy-Report-Only');
+        $this->assertFalse($r->headers->has('Content-Security-Policy-Report-Only'), 'EA-8: enforced, not report-only');
+        $policy = (string) $r->headers->get('Content-Security-Policy');
         $this->assertStringContainsString("default-src 'self'", $policy);
         $this->assertStringContainsString('report-uri /csp-report', $policy);
         $this->assertStringContainsString("frame-ancestors 'self'", $policy);
         $this->assertStringContainsString("object-src 'none'", $policy);
         $this->assertStringContainsString("base-uri 'self'", $policy);
-        $this->assertStringContainsString("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com", $policy);
+        $this->assertMatchesRegularExpression("/script-src 'self' 'nonce-[A-Za-z0-9]{20,}' 'unsafe-eval'(;|$)/", $policy);
+        $this->assertStringNotContainsString('unsafe-inline\' \'unsafe-eval', $policy);
+        $this->assertStringNotContainsString('cdn.tailwindcss.com', $policy);
         $this->assertStringContainsString('https://fonts.googleapis.com', $policy);
         $this->assertStringContainsString('https://fonts.gstatic.com', $policy);
         $this->assertStringContainsString("img-src 'self' data: blob: https://images.unsplash.com https://ui-avatars.com", $policy);
-        $this->assertStringContainsString("connect-src 'self' wss: https:", $policy);
+        $this->assertStringContainsString("connect-src 'self';", $policy);
+        $this->assertStringContainsString("form-action 'self' https://infodot.co.za", $policy);
+
+        preg_match("/'nonce-([A-Za-z0-9]+)'/", $policy, $m);
+        $this->assertStringContainsString('nonce="'.$m[1].'"', $r->getContent(), 'the page\'s inline script carries the same nonce');
+        $this->assertStringNotContainsString($m[1], (string) $this->get('/')->headers->get('Content-Security-Policy'), 'a new nonce per response');
+    }
+
+    public function test_every_inline_script_in_the_console_carries_the_nonce_and_no_inline_handlers_remain(): void
+    {
+        $html = $this->actingAs(User::factory()->withPersonalTeam()->create())->get('/dashboard')->assertOk()->getContent();
+
+        preg_match_all('/<script\b[^>]*>/i', $html, $tags);
+        foreach ($tags[0] as $tag) {
+            $this->assertStringContainsString('nonce="', $tag, $tag);
+        }
+        $this->assertDoesNotMatchRegularExpression('/\son(click|change|load|submit|input|keydown)=/i', $html);
+        $this->assertStringNotContainsString('cdn.tailwindcss.com', $html);
+    }
+
+    public function test_report_only_is_the_break_glass(): void
+    {
+        config(['security.csp_enforce' => false]);
+
+        $r = $this->get('/');
+
+        $this->assertFalse($r->headers->has('Content-Security-Policy'));
+        $this->assertTrue($r->headers->has('Content-Security-Policy-Report-Only'));
+    }
+
+    public function test_session_cookies_default_to_secure_on_https_and_encrypted(): void
+    {
+        $saved = [getenv('SESSION_ENCRYPT'), getenv('SESSION_SECURE_COOKIE'), getenv('APP_URL')];
+        foreach (['SESSION_ENCRYPT', 'SESSION_SECURE_COOKIE'] as $name) {
+            putenv($name);
+            unset($_ENV[$name], $_SERVER[$name]);
+        }
+        putenv('APP_URL=https://memory.infodot.co.za');
+        $_ENV['APP_URL'] = $_SERVER['APP_URL'] = 'https://memory.infodot.co.za';
+
+        try {
+            $config = require base_path('config/session.php');
+            $this->assertTrue($config['encrypt']);
+            $this->assertTrue($config['secure']);
+        } finally {
+            foreach (['SESSION_ENCRYPT', 'SESSION_SECURE_COOKIE', 'APP_URL'] as $i => $name) {
+                if ($saved[$i] !== false) {
+                    putenv($name.'='.$saved[$i]);
+                    $_ENV[$name] = $_SERVER[$name] = $saved[$i];
+                } else {
+                    putenv($name);
+                    unset($_ENV[$name], $_SERVER[$name]);
+                }
+            }
+        }
+
+        $this->assertStringContainsString('SESSION_ENCRYPT=true', (string) file_get_contents(base_path('.env.example')));
     }
 
     public function test_violation_reports_are_accepted_without_a_session_and_keep_only_the_directive_and_host(): void

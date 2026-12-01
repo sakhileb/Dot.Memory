@@ -11,9 +11,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>tailwind.config = { darkMode: 'class', corePlugins: { preflight: false } }</script>
-    <script>
+    @vite(['resources/css/shell.css'])
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         // `.dark` means NIGHT, and night is the default: this is an operations
         // console, and unlike a marketing page it is read in a dim room far more
         // often than a bright one. A stored preference always wins, so the choice
@@ -33,6 +32,23 @@
             button.title = label;
         }
         window.dotToggleTheme = dotToggleTheme;
+
+        // EA-8: the console's two buttons are wired here, not with onclick attributes, so the enforced CSP can refuse
+        // every inline handler.
+        document.addEventListener('click', function (event) {
+            const theme = event.target.closest('[data-theme-toggle]');
+            if (theme) {
+                dotToggleTheme(theme);
+                return;
+            }
+
+            const toggle = event.target.closest('[data-sidebar-toggle]');
+            if (toggle) {
+                const open = document.querySelector('.sidebar').classList.toggle('is-open');
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                toggle.setAttribute('aria-label', open ? 'Hide navigation' : 'Show navigation');
+            }
+        });
     </script>
     <style>
         /* --- Design tokens --------------------------------------------
@@ -731,7 +747,7 @@
             aria-label="Show navigation"
             aria-expanded="false"
             aria-controls="primary-navigation"
-            onclick="const s=document.querySelector('.sidebar');const open=s.classList.toggle('is-open');this.setAttribute('aria-expanded',open?'true':'false');this.setAttribute('aria-label',open?'Hide navigation':'Show navigation');"
+            data-sidebar-toggle
         >
             <span class="material-symbols-rounded" style="font-size:20px;" aria-hidden="true">menu</span>
         </button>
@@ -748,7 +764,7 @@
         {{-- Names the action, not the state: in night it offers day, and in
              day it offers night. Icon and label are kept in step by the same
              handler that flips the class. --}}
-        <button type="button" class="topbar-btn" data-theme-toggle onclick="window.dotToggleTheme(this)">
+        <button type="button" class="topbar-btn" data-theme-toggle>
             <span class="material-symbols-rounded theme-icon-night" aria-hidden="true">light_mode</span>
             <span class="material-symbols-rounded theme-icon-day" aria-hidden="true">dark_mode</span>
             <span class="sr-only" data-theme-label>Switch to day</span>
