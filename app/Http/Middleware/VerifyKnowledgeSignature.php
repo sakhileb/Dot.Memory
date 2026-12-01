@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\Participation\ParticipationSignature;
+use App\Services\Participation\SignatureReplayGuard;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -48,6 +49,10 @@ class VerifyKnowledgeSignature
 
         if (! in_array($matched[0], $allowed, true)) {
             return response()->json(['code' => 'forbidden_consumer', 'message' => 'This consumer may not call this endpoint.'], 403);
+        }
+
+        if (! SignatureReplayGuard::firstUse($request, $tolerance)) {
+            return SignatureReplayGuard::refusal();
         }
 
         $request->attributes->set(self::ATTRIBUTE, $matched[0]);

@@ -15,6 +15,7 @@ loop API, which cannot read or write person data (see "The generic API and perso
 | No content | The encrypted `detail` holds the opaque `contribution_ref` only. Event bodies are validated against a closed field list; unknown fields (title, body, e-mail, ...) are rejected with 422, not dropped. Topic is a slug, refs are opaque ids (no spaces, no `@`). |
 | Revoke purges immediately | `PUT .../consent {granted:false}` deletes the person's rows (every person-subject row for that UUID) in the same transaction as the consent change. |
 | Hard erase | `DELETE /api/participation/{user_uuid}` removes every person-subject row for that UUID (any platform) and the consent record. Nothing is soft-deleted. |
+| Replay | A signed write (POST, PUT, DELETE) is honoured once: the byte-identical request again gets `409 {"code":"replayed_request"}`. A retry signs again with a new timestamp. Reads can be repeated. (EA-4) |
 | Retention limit | `participation:prune` (daily 03:10) hard-deletes rows older than `PARTICIPATION_RETENTION_DAYS` (default 365, by `occurred_at`), rows of anyone without a current grant, and revoked-consent records older than the window. |
 | No ranking, no discovery | There is no endpoint that takes a topic and returns people, and none that orders people. A read always names exactly one person, and InfoDot calls it on that person's behalf. |
 

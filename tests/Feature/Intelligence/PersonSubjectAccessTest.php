@@ -66,7 +66,7 @@ class PersonSubjectAccessTest extends TestCase
     {
         return array_merge([
             'loop_id' => 'loop-'.Str::random(6), 'event_id' => 'evt-'.Str::random(8), 'platform' => 'dot-mines',
-            'source' => 'telemetry', 'subject_type' => 'customer', 'subject_id' => '42',
+            'source' => 'telemetry', 'subject_type' => 'equipment', 'subject_id' => '42',
             'signature' => 'engagement-decline', 'occurred_at' => now()->toISOString(),
         ], $overrides);
     }
@@ -180,21 +180,21 @@ class PersonSubjectAccessTest extends TestCase
     {
         $uuid = $this->uuid();
         LoopRecord::factory()->create([
-            'platform' => 'dot-mines', 'subject_type' => 'customer', 'subject_id' => $uuid,
+            'platform' => 'dot-mines', 'subject_type' => 'equipment', 'subject_id' => $uuid,
             'source' => 'participation:accepted', 'signature' => 'expertise:sql',
         ]);
 
-        $this->getJson("/api/intelligence/context?subject_type=customer&subject_id={$uuid}")
+        $this->getJson("/api/intelligence/context?subject_type=equipment&subject_id={$uuid}")
             ->assertOk()->assertJsonPath('data.known', false);
     }
 
     public function test_other_subject_types_behave_exactly_as_before(): void
     {
         $this->consent($uuid = $this->uuid(), false);
-        LoopRecord::factory()->create(['subject_type' => 'customer', 'subject_id' => '7', 'signature' => 'engagement-decline']);
+        LoopRecord::factory()->create(['subject_type' => 'equipment', 'subject_id' => '7', 'signature' => 'engagement-decline']);
         LoopRecord::factory()->create(['subject_type' => 'platform', 'subject_id' => $uuid, 'signature' => 'latency']);
 
-        $this->getJson('/api/intelligence/context?subject_type=customer&subject_id=7')
+        $this->getJson('/api/intelligence/context?subject_type=equipment&subject_id=7')
             ->assertOk()->assertJsonPath('data.known', true)->assertJsonPath('data.observations', 1);
         // No consent needed for a non-person subject, even one whose id is a person's UUID.
         $this->getJson("/api/intelligence/context?subject_type=platform&subject_id={$uuid}")

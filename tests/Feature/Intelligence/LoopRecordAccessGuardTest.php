@@ -59,6 +59,7 @@ class LoopRecordAccessGuardTest extends TestCase
         'Services/Participation/ParticipationStore.php' => 'signed participation API',
         'Services/Guardian/Checks/IntelligenceIngestCheck.php' => 'aggregate age and count only, no rows',
         'Services/Knowledge/KnowledgeRecommendations.php' => 'signed knowledge API: must use LoopRecordAccess::readable()',
+        'Console/Commands/ApplyRetention.php' => 'retention deletes by age, returns no rows',
     ];
 
     public function test_every_api_route_is_classified(): void

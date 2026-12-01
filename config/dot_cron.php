@@ -20,9 +20,11 @@ return [
     //   participation:prune     the POPIA retention sweep promised in docs/participation-api.md; pausing it means
     //                           personal participation rows outlive their retention window.
     //   memory:backup-database  the nightly on-host copy of the SQLite store the whole ecosystem's memory lives in.
+    //   memory:retention        EA-4: the retention windows for loop records, incidents and revisions (POPIA).
     // Never let this list fall back to empty without the owner saying so: EssentialCronTest checks both are here.
     'essential' => [
         'participation:prune',
         'memory:backup-database',
+        'memory:retention',
     ],
 ];
