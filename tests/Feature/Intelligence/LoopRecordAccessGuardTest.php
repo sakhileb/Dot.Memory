@@ -28,7 +28,6 @@ class LoopRecordAccessGuardTest extends TestCase
      * returns a detail blob.
      */
     private const ROUTES = [
-        'GET api/user' => 'none',
         'POST api/intelligence/events' => 'gated',
         'POST api/intelligence/decisions' => 'gated',
         'POST api/intelligence/actions' => 'gated',
@@ -166,7 +165,7 @@ class LoopRecordAccessGuardTest extends TestCase
 
     public function test_every_gated_route_refuses_a_person_subject_without_consent(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create(), ['*']);
         $uuid = (string) Str::uuid();
         $envelope = [
             'loop_id' => 'l', 'event_id' => 'e', 'platform' => 'dot-mines', 'subject_type' => 'person', 'subject_id' => $uuid,

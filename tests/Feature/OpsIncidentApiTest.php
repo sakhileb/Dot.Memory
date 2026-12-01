@@ -16,7 +16,7 @@ class OpsIncidentApiTest extends TestCase
 
     private function actingAsService(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create(), ['*']);
     }
 
     public function test_rejects_unauthenticated_requests(): void
@@ -230,10 +230,10 @@ class OpsIncidentApiTest extends TestCase
 
         OpsIncident::factory()->create(['incident_uid' => 'grd-2026-0100']);
 
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create(), ['*']);
         $this->getJson('/api/ops/incidents')->assertOk()->assertJsonPath('data.0.incident_uid', 'grd-2026-0100');
 
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create(), ['*']);
         $this->getJson('/api/ops/incidents')->assertOk()->assertJsonPath('data.0.incident_uid', 'grd-2026-0100');
     }
 }

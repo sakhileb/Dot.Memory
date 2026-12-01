@@ -34,6 +34,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Knowledge-recommendation API: throttled per client address BEFORE the signature check, so an
         // unsigned flood is limited too.
+        // EA-2: per token (or per address before authentication), so one runaway caller cannot flood the store.
+        RateLimiter::for('memory-api', fn (Request $request) => Limit::perMinute(max(1, (int) config('memory_api.rate_limit_per_minute', 300)))
+            ->by('memory-api|'.($request->user()?->currentAccessToken()?->getKey() ?? $request->ip())));
+        RateLimiter::for('participation', fn (Request $request) => Limit::perMinute(max(1, (int) config('participation.rate_limit_per_minute', 240)))->by('participation|'.$request->ip()));
         RateLimiter::for('knowledge', fn (Request $request) => Limit::perMinute(max(1, (int) config('knowledge.rate_limit_per_minute', 120)))->by('knowledge|'.$request->ip()));
     }
 }

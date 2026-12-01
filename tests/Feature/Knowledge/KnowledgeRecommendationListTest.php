@@ -53,7 +53,7 @@ class KnowledgeRecommendationListTest extends TestCase
 
     public function test_a_decision_written_through_the_sanctum_api_is_listed_and_idempotent_on_event_id(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create(), ['*']);
 
         $body = [
             'loop_id' => 'kc-1', 'event_id' => 'evt-brain-1', 'platform' => 'dot-brain', 'source' => 'knowledge-recommender',

@@ -152,10 +152,10 @@ jobs:
           PAO_DISABLE: '1'
 
   audit:
-    name: Dependency audit (informational)
+    # EA-2 (D-01): shipped dependencies with a known advisory block the merge. Build tooling stays informational.
+    name: Dependency audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -164,15 +164,13 @@ jobs:
           tools: composer:v2
           coverage: none
       - name: Composer audit
-        continue-on-error: true
-        run: composer audit --locked --no-interaction || echo "::warning::composer audit reports advisories (not blocking)"
+        run: composer audit --locked --no-interaction
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       # Only the packages that end up in the shipped bundle.
       - name: npm audit (runtime packages)
-        continue-on-error: true
-        run: npm audit --omit=dev --audit-level=moderate || echo "::warning::npm audit reports advisories in runtime packages (not blocking)"
+        run: npm audit --omit=dev --audit-level=moderate
       # Includes the build toolchain. It never runs in production. Tailwind 3
       # pulls in advisories (braces and friends) that only a Tailwind 4 upgrade
       # clears, so this stays informational.
@@ -183,11 +181,12 @@ jobs:
   gate:
     name: Quality gate (all checks must pass)
     runs-on: ubuntu-latest
-    needs: [tests, assets]
+    needs: [tests, assets, audit]
     if: always()
     steps:
-      - name: Require tests and assets to have passed
+      - name: Require tests, assets and the dependency audit to have passed
         run: |
           echo "tests:  ${{ needs.tests.result }}"
           echo "assets: ${{ needs.assets.result }}"
-          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ]
+          echo "audit:  ${{ needs.audit.result }}"
+          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] && [ "${{ needs.audit.result }}" = "success" ]

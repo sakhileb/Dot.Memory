@@ -60,7 +60,8 @@ return [
     'features' => [
         Features::termsAndPrivacyPolicy(),
         // Features::profilePhotos(),
-        Features::api(),
+        // Features::api() is off (EA-2): people do not mint API tokens. Services get scoped tokens from the
+        // provision workflows (config/memory_api.php profiles).
         Features::teams(['invitations' => true]),
         Features::accountDeletion(),
     ],

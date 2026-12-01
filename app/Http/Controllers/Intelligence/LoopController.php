@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Intelligence;
 
 use App\Http\Controllers\Controller;
 use App\Models\LoopRecord;
+use App\Services\Api\ApiWriter;
+use App\Services\Api\RecordRevisions;
 use App\Services\Memory\LoopContextBuilder;
 use App\Services\Memory\LoopRecordAccess;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +23,7 @@ use Illuminate\Http\Request;
  */
 class LoopController extends Controller
 {
-    public function __construct(private readonly LoopRecordAccess $access) {}
+    public function __construct(private readonly LoopRecordAccess $access, private readonly RecordRevisions $revisions) {}
 
     /**
      * Record one observation: something happened, worth remembering.
@@ -125,15 +127,20 @@ class LoopController extends Controller
         // Person data and the participation namespace belong to the participation API alone.
         $this->access->assertWritable($validated, $existing);
 
-        // Idempotent on event_id: a replayed message must not inflate the
-        // history the system grades itself against.
-        if ($existing !== null) {
-            $existing->update([...$validated, 'stage' => $stage]);
+        $writer = ApiWriter::of($request);
 
-            return response()->json(['data' => $existing->refresh()], 200);
+        // Idempotent on event_id: a replayed message must not inflate the
+        // history the system grades itself against. Only the service that wrote
+        // a record may change it, and the previous values are kept (EA-2).
+        if ($existing !== null) {
+            $updated = $this->revisions->update($existing, $existing->event_id, [...$validated, 'stage' => $stage], $writer);
+
+            return response()->json(['data' => $updated], 200);
         }
 
-        $record = LoopRecord::query()->create([...$validated, 'stage' => $stage]);
+        $record = new LoopRecord([...$validated, 'stage' => $stage]);
+        $record->setAttribute('writer', $writer);
+        $record->save();
 
         return response()->json(['data' => $record], 201);
     }
