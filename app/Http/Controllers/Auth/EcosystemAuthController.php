@@ -80,18 +80,24 @@ class EcosystemAuthController extends Controller
     {
         $accessToken = PersonalAccessToken::findToken($request->post('token'));
 
+        // EA-3: only a launch token minted for exactly this purpose signs a person in. A service token ('*' or any
+        // other ability set) is refused and left untouched, so posting one here can neither sign a browser in as a
+        // service account nor delete the token a platform depends on.
         abort_if(
             ! $accessToken
-            || ! $accessToken->can('ecosystem:read')
+            || (array) $accessToken->abilities !== ['ecosystem:read']
             || ($accessToken->expires_at && $accessToken->expires_at->isPast()),
             403
         );
 
-        /** @var User $user */
+        /** @var User|null $user */
         $user = $accessToken->tokenable;
+        abort_if(! $user instanceof User || str_ends_with(strtolower((string) $user->email), '@service.dot'), 403);
+
         $accessToken->delete();
 
         Auth::login($user);
+        $request->session()->regenerate(); // no session fixation across the hand-off
 
         return redirect()->route('dashboard');
     }

@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Support\EssentialCron;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -26,6 +28,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // EA-3 (S-07): the knowledge pages show every platform's incidents, so they need the operator flag, not just
+        // a signed-in account. Granted with `php artisan memory:operator`.
+        Gate::define('view-memory', fn (User $user): bool => (bool) $user->is_operator);
+
         EssentialCron::listen();
 
         // /up answered 200 whenever PHP booted, even with the database down. The framework dispatches DiagnosingHealth
