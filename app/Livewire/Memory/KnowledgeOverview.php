@@ -25,13 +25,12 @@ class KnowledgeOverview extends Component
     #[Computed]
     public function figures(): array
     {
-        $incidents = OpsIncident::query()->get();
-
+        // EA-6: counted in SQL; nothing is loaded or decrypted.
         return [
-            'total' => $incidents->count(),
-            'fixed' => $incidents->where('status', 'resolved')->count(),
-            'watching' => $incidents->whereIn('status', ['open', 'remediating'])->count(),
-            'platforms' => $incidents->pluck('platform')->unique()->count(),
+            'total' => OpsIncident::query()->count(),
+            'fixed' => OpsIncident::query()->where('status', 'resolved')->count(),
+            'watching' => OpsIncident::query()->whereIn('status', ['open', 'remediating'])->count(),
+            'platforms' => OpsIncident::query()->distinct()->count('platform'),
         ];
     }
 
@@ -50,22 +49,29 @@ class KnowledgeOverview extends Component
     {
         $translator = app(KnowledgeTranslator::class);
 
+        // EA-6: the five newest patterns are found in SQL; only their latest incidents are loaded.
         return OpsIncident::query()
-            ->orderByDesc('detected_at')
+            ->toBase()
+            ->selectRaw('platform, signature, count(*) as occurrences, max(detected_at) as last_detected')
+            ->groupBy('platform', 'signature')
+            ->orderByDesc('last_detected')
+            ->limit(5)
             ->get()
-            ->groupBy(fn (OpsIncident $incident): string => $incident->platform.'|'.$incident->signature)
-            ->map(function (Collection $group) use ($translator): array {
-                /** @var OpsIncident $latest */
-                $latest = $group->first();
+            ->map(function (object $pattern) use ($translator): ?array {
+                $latest = OpsIncident::query()
+                    ->where('platform', $pattern->platform)
+                    ->where('signature', $pattern->signature)
+                    ->orderByDesc('detected_at')
+                    ->orderByDesc('id')
+                    ->first();
 
-                return [
+                return $latest === null ? null : [
                     'incident' => $latest,
                     'human' => $translator->translate($latest, $this->historyFor($latest)),
-                    'occurrences' => $group->count(),
+                    'occurrences' => (int) $pattern->occurrences,
                 ];
             })
-            ->sortByDesc(fn (array $entry): string => $entry['incident']->detected_at->toIso8601String())
-            ->take(5)
+            ->filter()
             ->values();
     }
 

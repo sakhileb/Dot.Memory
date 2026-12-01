@@ -529,6 +529,7 @@
         .dot-input:hover, .dot-select:hover { border-color:var(--line-strong); }
         .dot-field__hint { position:absolute; right:0.7rem; top:50%; transform:translateY(-50%); font-size:var(--t-xs); color:var(--accent); }
         .dot-result-count { font-size:var(--t-xs); color:var(--text-faint); margin:0 0 var(--gap-sm); }
+        .dot-more { display:flex; justify-content:center; margin:var(--gap-md, 1.25rem) 0 0; }
 
         /* Detail page ------------------------------------------------- */
         .dot-back { display:inline-flex; align-items:center; gap:0.35rem; font-size:var(--t-xs); color:var(--text-quiet); text-decoration:none; margin-bottom:0.8rem; }

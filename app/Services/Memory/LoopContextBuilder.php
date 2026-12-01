@@ -3,6 +3,8 @@
 namespace App\Services\Memory;
 
 use App\Models\LoopRecord;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -21,34 +23,62 @@ class LoopContextBuilder
     /**
      * @return array<string, mixed>
      */
+    /** EA-6: the newest entries a pack lists in full; counts, dates and recurrence still cover the whole history. */
+    public const TIMELINE_LIMIT = 50;
+
+    /** EA-6: actions and outcomes considered for what was tried / what worked (newest first). */
+    public const LEARNING_LIMIT = 2000;
+
+    /** EA-6: signatures listed in recurrence, most frequent first. */
+    public const RECURRENCE_LIMIT = 20;
+
+    /**
+     * EA-6: the pack is computed in SQL and bounded. Before, every row about the subject was loaded and returned: a
+     * machine with 20,000 observations took 3.5 s and 3 MB, past the callers' 3-second timeout.
+     *
+     * @return array<string, mixed>
+     */
     public function build(string $subjectType, string $subjectId, ?string $signature = null, ?string $platform = null): array
     {
-        $records = $this->access->readable(LoopRecord::query())
+        $base = fn () => $this->access->readable(LoopRecord::query())
             ->where('subject_type', $subjectType)
             ->where('subject_id', $subjectId)
-            ->when($platform !== null, fn ($query) => $query->where('platform', $platform))
-            ->orderBy('occurred_at')
-            ->get();
+            ->when($platform !== null, fn ($query) => $query->where('platform', $platform));
 
-        $scoped = $signature === null
-            ? $records
-            : $records->where('signature', $signature);
+        $totals = $base()->toBase()
+            ->selectRaw("count(*) as total, sum(case when stage = 'observation' then 1 else 0 end) as observations, min(occurred_at) as first_at, max(occurred_at) as last_at")
+            ->first();
+        $total = (int) ($totals->total ?? 0);
+
+        $recent = $base()->orderByDesc('occurred_at')->orderByDesc('id')->limit(self::TIMELINE_LIMIT)->get()->reverse()->values();
+
+        $learning = $base()->whereIn('stage', ['action', 'outcome'])
+            ->orderByDesc('occurred_at')->orderByDesc('id')->limit(self::LEARNING_LIMIT)->get()
+            ->sortBy(fn (LoopRecord $r): string => $r->occurred_at?->toISOString().'|'.str_pad((string) $r->id, 20, '0', STR_PAD_LEFT))
+            ->values();
+
+        $scoped = $signature === null ? $learning : $learning->where('signature', $signature);
+
+        $first = $totals->first_at ?? null;
+        $last = $totals->last_at ?? null;
 
         return [
             'subject' => [
                 'type' => $subjectType,
                 'id' => $subjectId,
-                'label' => $records->last()?->subject_label,
+                'label' => $recent->last()?->subject_label,
             ],
-            'known' => $records->isNotEmpty(),
-            'observations' => $records->where('stage', 'observation')->count(),
-            'first_seen' => $records->first()?->occurred_at?->toISOString(),
-            'last_seen' => $records->last()?->occurred_at?->toISOString(),
-            'timeline' => $this->timeline($records),
-            'what_was_tried' => $this->whatWasTried($records),
+            'known' => $total > 0,
+            'observations' => (int) ($totals->observations ?? 0),
+            'first_seen' => $first !== null ? Carbon::parse($first)->toISOString() : null,
+            'last_seen' => $last !== null ? Carbon::parse($last)->toISOString() : null,
+            'timeline' => $this->timeline($recent),
+            'timeline_total' => $total,
+            'timeline_truncated' => $total > $recent->count(),
+            'what_was_tried' => $this->whatWasTried($learning),
             'what_worked' => $this->whatWorked($scoped),
-            'recurrence' => $this->recurrence($records),
-            'gaps' => $this->gaps($records),
+            'recurrence' => $this->recurrence($base()),
+            'gaps' => $this->gaps($total, $learning),
         ];
     }
 
@@ -135,16 +165,24 @@ class LoopContextBuilder
      * @param  Collection<int, LoopRecord>  $records
      * @return list<array<string, mixed>>
      */
-    private function recurrence(Collection $records): array
+    /**
+     * @param  Builder<LoopRecord>  $query
+     * @return list<array{signature: string, occurrences: int, last_seen: ?string}>
+     */
+    private function recurrence(Builder $query): array
     {
-        return $records->whereNotNull('signature')
+        return $query->whereNotNull('signature')
+            ->selectRaw("signature, sum(case when stage = 'observation' then 1 else 0 end) as occurrences, max(occurred_at) as last_seen")
             ->groupBy('signature')
-            ->map(fn (Collection $group, string $signature): array => [
-                'signature' => $signature,
-                'occurrences' => $group->where('stage', 'observation')->count(),
-                'last_seen' => $group->last()?->occurred_at?->toISOString(),
+            ->orderByDesc('occurrences')
+            ->limit(self::RECURRENCE_LIMIT)
+            ->toBase()
+            ->get()
+            ->map(fn (object $row): array => [
+                'signature' => (string) $row->signature,
+                'occurrences' => (int) $row->occurrences,
+                'last_seen' => $row->last_seen !== null ? Carbon::parse($row->last_seen)->toISOString() : null,
             ])
-            ->sortByDesc('occurrences')
             ->values()
             ->all();
     }
@@ -154,23 +192,23 @@ class LoopContextBuilder
      * Brain should weigh a recommendation differently when nothing has ever
      * been tried, or when everything tried is still ungraded.
      *
-     * @param  Collection<int, LoopRecord>  $records
+     * @param  Collection<int, LoopRecord>  $learning
      * @return list<string>
      */
-    private function gaps(Collection $records): array
+    private function gaps(int $total, Collection $learning): array
     {
-        $gaps = [];
-
-        if ($records->isEmpty()) {
+        if ($total === 0) {
             return ['Nothing has ever been recorded about this subject.'];
         }
 
-        if ($records->where('stage', 'action')->isEmpty()) {
+        $gaps = [];
+        $actions = $learning->where('stage', 'action');
+
+        if ($actions->isEmpty()) {
             $gaps[] = 'No action has ever been taken for this subject, so nothing is known about what works.';
         }
 
-        $actions = $records->where('stage', 'action');
-        $outcomeLoops = $records->where('stage', 'outcome')->pluck('loop_id');
+        $outcomeLoops = $learning->where('stage', 'outcome')->pluck('loop_id');
         $ungraded = $actions->reject(fn (LoopRecord $a): bool => $outcomeLoops->contains($a->loop_id));
 
         if ($actions->isNotEmpty() && $ungraded->count() === $actions->count()) {

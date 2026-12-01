@@ -51,7 +51,7 @@
         </x-dot.card>
 
         <p class="dot-result-count" aria-live="polite">
-            {{ $this->entries->count() }} of {{ $this->totalArchived }} shown
+            {{ $this->entries->count() }} of {{ $search === '' ? $this->filteredTotal : 'the newest '.min($this->filteredTotal, \App\Livewire\Memory\KnowledgeBrowser::SEARCH_SCAN) }} shown
         </p>
 
         @forelse ($this->entries as $entry)
@@ -75,5 +75,13 @@
                 Try fewer words, or clear the filters to see everything the ecosystem has learned.
             </x-dot.empty>
         @endforelse
+
+        @if ($this->entries->count() >= $shown && ($search !== '' || $shown < $this->filteredTotal))
+            <div class="dot-more">
+                <button type="button" wire:click="showMore" wire:loading.attr="disabled" wire:target="showMore" class="dot-btn dot-btn-ghost">
+                    Show {{ \App\Livewire\Memory\KnowledgeBrowser::PAGE }} more
+                </button>
+            </div>
+        @endif
     @endif
 </div>

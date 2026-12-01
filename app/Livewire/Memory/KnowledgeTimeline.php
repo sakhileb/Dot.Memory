@@ -17,6 +17,10 @@ use Livewire\Component;
  */
 class KnowledgeTimeline extends Component
 {
+    public const WINDOW_DAYS = 30;
+
+    public const MAX_INCIDENTS = 400;
+
     /**
      * @return Collection<string, Collection<int, array{at: Carbon, icon: string, text: string, link: string|null}>>
      *                                                                                                               Keyed by human day label, newest day first.
@@ -27,7 +31,16 @@ class KnowledgeTimeline extends Component
         $translator = app(KnowledgeTranslator::class);
         $events = collect();
 
-        foreach (OpsIncident::query()->get() as $incident) {
+        // EA-6: the timeline covers the last WINDOW_DAYS, at most MAX_INCIDENTS incidents (newest activity first).
+        // Before, every incident ever archived was loaded and translated on each render.
+        $since = now()->subDays(self::WINDOW_DAYS);
+        $incidents = OpsIncident::query()
+            ->where(fn ($q) => $q->where('detected_at', '>=', $since)->orWhere('resolved_at', '>=', $since)->orWhere('updated_at', '>=', $since))
+            ->orderByDesc('updated_at')
+            ->limit(self::MAX_INCIDENTS)
+            ->get();
+
+        foreach ($incidents as $incident) {
             $human = $translator->translate($incident);
             $link = route('knowledge.show', $incident->incident_uid);
 
