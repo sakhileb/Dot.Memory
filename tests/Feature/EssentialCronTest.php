@@ -55,9 +55,9 @@ class EssentialCronTest extends TestCase
             );
         }
 
-        $this->assertFalse(
+        $this->assertTrue(
             $kept->contains(fn (string $label): bool => str_contains($label, 'memory:scan-sla-breaches')),
-            'The SLA scan sends nothing and stays paused under the order.'
+            'The SLA scan notifies operators (EA-7), so it runs under the order.'
         );
     }
 

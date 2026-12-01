@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\RetrievalClass;
 use App\Models\RetrievalSlaEscalation;
+use App\Services\OperatorAlerts;
 use App\Services\RetrievalSlaEvaluator;
 use Illuminate\Console\Command;
 
@@ -76,6 +77,15 @@ class ScanSlaBreaches extends Command
                 'status' => 'open',
                 'detected_at' => now(),
             ]);
+
+            // EA-7: a new governance-tier breach reaches a person (bell and mail), once per open escalation.
+            OperatorAlerts::send(
+                'sla-breach',
+                'A retrieval contract was breached',
+                "The \"{$class->name}\" retrieval class missed its service level, and it is one that must not lose data. Degraded mode is on until someone acknowledges it.",
+                'Open the reliability page',
+                route('reliability.index'),
+            );
         });
 
         $this->info('SLA breach scan complete.');

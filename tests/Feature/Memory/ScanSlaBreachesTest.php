@@ -6,7 +6,10 @@ use App\Models\RetrievalClass;
 use App\Models\RetrievalObservation;
 use App\Models\RetrievalSlaEscalation;
 use App\Models\StorageTier;
+use App\Models\User;
+use App\Notifications\OperatorAlert;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class ScanSlaBreachesTest extends TestCase
@@ -96,6 +99,36 @@ class ScanSlaBreachesTest extends TestCase
 
         $this->assertSame(1, RetrievalSlaEscalation::count());
         $this->assertDatabaseHas('retrieval_sla_escalations', ['retrieval_class_id' => $class->id, 'status' => 'open']);
+    }
+
+    public function test_a_new_governance_breach_alerts_each_operator_once(): void
+    {
+        Notification::fake();
+        $operator = User::factory()->create();
+        $other = User::factory()->nonOperator()->create();
+        $class = $this->makeClass(['class_key' => RetrievalClass::AUDIT, 'p95_target_ms' => 30_000, 'completeness_required' => true]);
+        $this->makeObservation($class, ['p95_latency_ms' => 45_000]);
+
+        $this->artisan('memory:scan-sla-breaches')->assertSuccessful();
+        $this->artisan('memory:scan-sla-breaches')->assertSuccessful(); // still open: no second alert
+
+        Notification::assertSentToTimes($operator, OperatorAlert::class, 1);
+        Notification::assertNotSentTo($other, OperatorAlert::class);
+        Notification::assertSentTo($operator, OperatorAlert::class,
+            fn ($n, array $channels) => $channels === ['database', 'mail'] && $n->kind === 'sla-breach' && str_contains($n->url, '/reliability'));
+    }
+
+    public function test_the_alert_shows_in_the_bell_with_a_title_and_message(): void
+    {
+        $operator = User::factory()->create();
+        $class = $this->makeClass(['class_key' => RetrievalClass::AUDIT, 'p95_target_ms' => 30_000, 'completeness_required' => true]);
+        $this->makeObservation($class, ['p95_latency_ms' => 45_000]);
+
+        $this->artisan('memory:scan-sla-breaches')->assertSuccessful();
+
+        $data = $operator->notifications()->sole()->data;
+        $this->assertSame('A retrieval contract was breached', $data['title']);
+        $this->assertStringContainsString('Test Class', $data['message']);
     }
 
     private function makeClass(array $overrides): RetrievalClass

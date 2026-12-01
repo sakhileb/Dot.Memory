@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\OperatorAlerts;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use SQLite3;
@@ -22,6 +23,24 @@ class BackupSqliteDatabase extends Command
 
     public function handle(): int
     {
+        $result = $this->backup();
+
+        // EA-7: a failed copy of the ecosystem's memory reaches a person (bell and mail), not just the log.
+        if ($result === self::FAILURE) {
+            OperatorAlerts::send(
+                'backup-failed',
+                'The database backup failed',
+                'Dot.Memory could not make its on-host copy of the database. The off-host encrypted copies (InfoDot backups) are not affected, but check the host before the next deploy: a deploy refuses to run without this copy.',
+                'Open Dot.Memory',
+                url('/dashboard'),
+            );
+        }
+
+        return $result;
+    }
+
+    private function backup(): int
+    {
         if (config('database.default') !== 'sqlite') {
             $this->warn('Database connection is not sqlite; nothing to back up.');
 
@@ -38,7 +57,8 @@ class BackupSqliteDatabase extends Command
 
         $directory = storage_path('backups');
 
-        if (! is_dir($directory) && ! mkdir($directory, 0750, true) && ! is_dir($directory)) {
+        // A warning from mkdir() would surface as an exception and skip the failure alert, so fail plainly instead.
+        if (! is_dir($directory) && (file_exists($directory) || ! @mkdir($directory, 0750, true)) && ! is_dir($directory)) {
             $this->error("Cannot create {$directory}.");
 
             return self::FAILURE;

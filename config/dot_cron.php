@@ -21,10 +21,13 @@ return [
     //                           personal participation rows outlive their retention window.
     //   memory:backup-database  the nightly on-host copy of the SQLite store the whole ecosystem's memory lives in.
     //   memory:retention        EA-4: the retention windows for loop records, incidents and revisions (POPIA).
+    //   memory:scan-sla-breaches EA-7: it now notifies operators (bell and mail) of a governance-tier breach, which is
+    //                           exactly the kind of job the order keeps.
     // Never let this list fall back to empty without the owner saying so: EssentialCronTest checks both are here.
     'essential' => [
         'participation:prune',
         'memory:backup-database',
         'memory:retention',
+        'memory:scan-sla-breaches',
     ],
 ];
