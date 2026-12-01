@@ -34,6 +34,7 @@ class UserFactory extends Factory
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'remember_token' => Str::random(10),
+            'is_operator' => true,
             'profile_photo_path' => null,
             'current_team_id' => null,
         ];
@@ -42,6 +43,12 @@ class UserFactory extends Factory
     /**
      * Indicate that the model's email address should be unverified.
      */
+    /** A signed-in account the owner has not granted the knowledge pages to (EA-3). */
+    public function nonOperator(): static
+    {
+        return $this->state(fn (array $attributes) => ['is_operator' => false]);
+    }
+
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [

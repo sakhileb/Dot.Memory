@@ -49,6 +49,7 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
+    'can:view-memory',
 ])->group(function () {
     // The landing view is the knowledge platform: what the ecosystem has
     // learned, in human language. The storage-reliability telemetry that
