@@ -127,6 +127,10 @@ class LoopController extends Controller
         // Person data and the participation namespace belong to the participation API alone.
         $this->access->assertWritable($validated, $existing);
 
+        // EA-4 (P-03, data minimisation): a platform's own user id identifies a person and nothing in Memory reads it,
+        // so it is accepted for compatibility (Dot.Central sends it) and never stored.
+        $validated['user_id'] = null;
+
         $writer = ApiWriter::of($request);
 
         // Idempotent on event_id: a replayed message must not inflate the

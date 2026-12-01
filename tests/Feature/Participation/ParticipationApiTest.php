@@ -124,6 +124,7 @@ class ParticipationApiTest extends TestCase
         $this->grant($uuid);
         $this->signed('POST', '/api/participation/events', $this->event($uuid))->assertCreated();
         $this->signed('PUT', "/api/participation/{$uuid}/consent", ['granted' => false])->assertOk();
+        $this->travel(1)->seconds(); // a later, separately signed request (an identical one in the same second is a replay)
         $this->grant($uuid);
 
         $this->assertNull(ParticipationConsent::query()->where('user_uuid', $uuid)->value('revoked_at'));
@@ -194,6 +195,7 @@ class ParticipationApiTest extends TestCase
         $event = $this->event($uuid, ['event_id' => 'same-event']);
 
         $first = $this->signed('POST', '/api/participation/events', $event)->assertCreated();
+        $this->travel(1)->seconds(); // a retry is signed again; the byte-identical request is a replay (409, EA-4)
         $replay = $this->signed('POST', '/api/participation/events', $event)->assertOk();
 
         $this->assertSame($first->json('data'), $replay->json('data'));
@@ -380,6 +382,7 @@ class ParticipationApiTest extends TestCase
         $this->assertSame(1, DB::table('loop_records')->where('subject_id', $bob)->count());
         $this->assertSame(1, DB::table('participation_consents')->where('user_uuid', $bob)->count());
 
+        $this->travel(1)->seconds(); // InfoDot's retry signs again; the identical request in the same second is a replay (409)
         $this->signed('DELETE', "/api/participation/{$alice}")
             ->assertOk()
             ->assertExactJson(['data' => ['user_uuid' => $alice, 'records_deleted' => 0, 'consent_deleted' => false]]);

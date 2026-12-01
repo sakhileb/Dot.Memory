@@ -33,7 +33,7 @@ class LoopApiTest extends TestCase
             'event_id' => 'evt-'.uniqid(),
             'platform' => 'dot-mines',
             'source' => 'telemetry',
-            'subject_type' => 'customer',
+            'subject_type' => 'equipment',
             'subject_id' => '42',
             'subject_label' => 'Acme Mining',
             'signature' => 'engagement-decline',
@@ -47,7 +47,7 @@ class LoopApiTest extends TestCase
         $this->postJson('/api/intelligence/decisions', [])->assertUnauthorized();
         $this->postJson('/api/intelligence/actions', [])->assertUnauthorized();
         $this->postJson('/api/intelligence/outcomes', [])->assertUnauthorized();
-        $this->getJson('/api/intelligence/context?subject_type=customer&subject_id=1')->assertUnauthorized();
+        $this->getJson('/api/intelligence/context?subject_type=equipment&subject_id=1')->assertUnauthorized();
     }
 
     public function test_an_observation_is_recorded(): void
@@ -112,7 +112,7 @@ class LoopApiTest extends TestCase
     {
         $this->actingAsService();
 
-        $response = $this->getJson('/api/intelligence/context?subject_type=customer&subject_id=999');
+        $response = $this->getJson('/api/intelligence/context?subject_type=equipment&subject_id=999');
 
         $response->assertOk()
             ->assertJsonPath('data.known', false)
@@ -127,9 +127,9 @@ class LoopApiTest extends TestCase
     public function test_context_names_the_gap_when_nothing_has_been_tried(): void
     {
         $this->actingAsService();
-        LoopRecord::factory()->create(['subject_type' => 'customer', 'subject_id' => '7']);
+        LoopRecord::factory()->create(['subject_type' => 'equipment', 'subject_id' => '7']);
 
-        $gaps = $this->getJson('/api/intelligence/context?subject_type=customer&subject_id=7')
+        $gaps = $this->getJson('/api/intelligence/context?subject_type=equipment&subject_id=7')
             ->assertOk()->json('data.gaps');
 
         $this->assertContains(
@@ -144,15 +144,15 @@ class LoopApiTest extends TestCase
 
         foreach ([['l1', 'improved'], ['l2', 'worsened']] as [$loop, $verdict]) {
             LoopRecord::factory()->action()->create([
-                'loop_id' => $loop, 'subject_type' => 'customer', 'subject_id' => '5',
+                'loop_id' => $loop, 'subject_type' => 'equipment', 'subject_id' => '5',
                 'action_kind' => 'retention_followup',
             ]);
             LoopRecord::factory()->outcome($verdict)->create([
-                'loop_id' => $loop, 'subject_type' => 'customer', 'subject_id' => '5',
+                'loop_id' => $loop, 'subject_type' => 'equipment', 'subject_id' => '5',
             ]);
         }
 
-        $data = $this->getJson('/api/intelligence/context?subject_type=customer&subject_id=5')
+        $data = $this->getJson('/api/intelligence/context?subject_type=equipment&subject_id=5')
             ->assertOk()->json('data');
 
         $this->assertCount(2, $data['what_was_tried']);
@@ -166,11 +166,11 @@ class LoopApiTest extends TestCase
         $this->actingAsService();
 
         LoopRecord::factory()->action()->create([
-            'loop_id' => 'l-open', 'subject_type' => 'customer', 'subject_id' => '6',
+            'loop_id' => 'l-open', 'subject_type' => 'equipment', 'subject_id' => '6',
             'action_kind' => 'retention_followup',
         ]);
 
-        $worked = $this->getJson('/api/intelligence/context?subject_type=customer&subject_id=6')
+        $worked = $this->getJson('/api/intelligence/context?subject_type=equipment&subject_id=6')
             ->assertOk()->json('data.what_worked');
 
         $this->assertSame(1, $worked[0]['attempts']);
@@ -182,7 +182,7 @@ class LoopApiTest extends TestCase
     {
         $this->actingAsService();
 
-        $before = $this->getJson('/api/intelligence/context?subject_type=customer&subject_id=42')
+        $before = $this->getJson('/api/intelligence/context?subject_type=equipment&subject_id=42')
             ->assertOk()->json('data');
         $this->assertFalse($before['known']);
 
@@ -195,7 +195,7 @@ class LoopApiTest extends TestCase
             'event_id' => 'l-o', 'verdict' => 'improved', 'measure' => 'engagement',
         ]))->assertCreated();
 
-        $after = $this->getJson('/api/intelligence/context?subject_type=customer&subject_id=42')
+        $after = $this->getJson('/api/intelligence/context?subject_type=equipment&subject_id=42')
             ->assertOk()->json('data');
 
         $this->assertTrue($after['known']);

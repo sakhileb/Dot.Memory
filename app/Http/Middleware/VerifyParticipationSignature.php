@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\Participation\ParticipationSignature;
+use App\Services\Participation\SignatureReplayGuard;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,7 +19,9 @@ class VerifyParticipationSignature
     {
         foreach ((array) config('participation.secrets') as $secret) {
             if (ParticipationSignature::valid($request, (string) $secret)) {
-                return $next($request);
+                return SignatureReplayGuard::firstUse($request, (int) config('participation.tolerance', 300))
+                    ? $next($request)
+                    : SignatureReplayGuard::refusal();
             }
         }
 

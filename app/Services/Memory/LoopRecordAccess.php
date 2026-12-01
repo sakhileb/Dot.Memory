@@ -31,6 +31,13 @@ class LoopRecordAccess
 {
     public const PERSON = 'person';
 
+    /**
+     * EA-4 (P-03): subject types that name a human, whatever word the caller picked. Only `person` exists through the
+     * participation API; the rest are refused outright on the generic API, so personal records cannot slip in under
+     * another name. Platforms describe machines, shifts, rooms and contributions, never people.
+     */
+    public const PERSON_LIKE = ['person', 'people', 'user', 'users', 'member', 'members', 'customer', 'customers', 'employee', 'employees', 'operator', 'operators', 'individual', 'contact', 'staff'];
+
     /** Reserved by the participation API in source, event_id and loop_id. */
     public const RESERVED_PREFIX = 'participation:';
 
@@ -39,7 +46,7 @@ class LoopRecordAccess
     /** Case, padding and collation safe: 'Person ' is a person subject too. */
     public static function isPersonType(?string $subjectType): bool
     {
-        return strtolower(trim((string) $subjectType)) === self::PERSON;
+        return in_array(strtolower(trim((string) $subjectType)), self::PERSON_LIKE, true);
     }
 
     /**
@@ -86,7 +93,7 @@ class LoopRecordAccess
      */
     public function assertReadable(string $subjectType, string $subjectId): void
     {
-        if (self::isPersonType($subjectType) && ! $this->participation->hasConsent($this->normaliseId($subjectId))) {
+        if (self::isPersonType($subjectType) && (strtolower(trim($subjectType)) !== self::PERSON || ! $this->participation->hasConsent($this->normaliseId($subjectId)))) {
             throw new HttpResponseException(response()->json([
                 'code' => 'consent_required',
                 'message' => 'This person has not opted in to participation records.',
@@ -111,8 +118,16 @@ class LoopRecordAccess
             ->whereRaw('not (lower(platform) = ? and lower(trim(subject_type)) = ?)', [ParticipationStore::PLATFORM, self::PERSON])
             // Person subjects: only while consent is current.
             ->where(function (Builder $q): void {
-                $q->whereRaw('lower(trim(subject_type)) <> ?', [self::PERSON])
-                    ->orWhereIn('subject_id', ParticipationConsent::query()->where('granted', true)->select('user_uuid'));
+                $others = array_values(array_diff(self::PERSON_LIKE, [self::PERSON]));
+                $q->where(function (Builder $q) use ($others): void {
+                    // Neither `person` nor another word for a human: an ordinary subject.
+                    $q->whereRaw('lower(trim(subject_type)) <> ?', [self::PERSON])
+                        ->whereRaw('lower(trim(subject_type)) not in ('.implode(',', array_fill(0, count($others), '?')).')', $others);
+                })->orWhere(function (Builder $q): void {
+                    // `person`, only while that person's consent is current.
+                    $q->whereRaw('lower(trim(subject_type)) = ?', [self::PERSON])
+                        ->whereIn('subject_id', ParticipationConsent::query()->where('granted', true)->select('user_uuid'));
+                });
             });
     }
 
