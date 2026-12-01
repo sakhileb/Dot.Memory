@@ -8,6 +8,7 @@ use App\Services\Api\ApiWriter;
 use App\Services\Api\RecordRevisions;
 use App\Services\Memory\LoopContextBuilder;
 use App\Services\Memory\LoopRecordAccess;
+use App\Services\Memory\UntrustedText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -94,12 +95,15 @@ class LoopController extends Controller
 
         $this->access->assertReadable($validated['subject_type'], $validated['subject_id']);
 
-        return response()->json(['data' => $builder->build(
+        $pack = $builder->build(
             $validated['subject_type'],
             $validated['subject_id'],
             $validated['signature'] ?? null,
             $validated['platform'] ?? null,
-        )]);
+        );
+
+        // EA-5: the pack is evidence written by other platforms; say so, and point at anything that reads like an order.
+        return response()->json(['data' => $pack, 'provenance' => UntrustedText::provenance($pack)]);
     }
 
     /**
@@ -121,6 +125,9 @@ class LoopController extends Controller
             'detail' => 'nullable|array',
             ...$extraRules,
         ]);
+
+        // EA-5: invisible and control characters out, nested payloads bounded, before anything is compared or stored.
+        $validated = UntrustedText::cleanPayload($validated);
 
         $existing = LoopRecord::query()->where('event_id', $validated['event_id'])->first();
 

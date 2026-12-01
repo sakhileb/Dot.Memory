@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\OpsIncident;
 use App\Services\Api\ApiWriter;
 use App\Services\Api\RecordRevisions;
+use App\Services\Memory\UntrustedText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,8 @@ class OpsIncidentController extends Controller
             'record' => 'nullable|array',
         ]);
 
+        $validated = UntrustedText::cleanPayload($validated); // EA-5
+
         $existing = OpsIncident::query()
             ->where('incident_uid', $validated['incident_uid'])
             ->first();
@@ -85,6 +88,8 @@ class OpsIncidentController extends Controller
             'record' => 'nullable|array',
         ]);
 
+        $validated = UntrustedText::cleanPayload($validated); // EA-5
+
         return response()->json(['data' => $this->revisions->update($incident, $incidentUid, $validated, ApiWriter::of($request))]);
     }
 
@@ -108,7 +113,9 @@ class OpsIncidentController extends Controller
             ->limit((int) ($validated['limit'] ?? 50))
             ->get();
 
-        return response()->json(['data' => $incidents]);
+        $data = $incidents->toArray();
+
+        return response()->json(['data' => $data, 'provenance' => UntrustedText::provenance($data)]);
     }
 
     /**
@@ -151,15 +158,15 @@ class OpsIncidentController extends Controller
             ->sortByDesc('resolved_at')
             ->first();
 
-        return response()->json([
-            'data' => [
-                'matches' => $incidents->count(),
-                'resolved' => $resolved,
-                'rolled_back' => $rolledBack,
-                'success_rate' => $closed > 0 ? round($resolved / $closed, 2) : null,
-                'last_successful_fix' => $lastSuccessfulFix,
-                'incidents' => $incidents->take(10)->values(),
-            ],
-        ]);
+        $data = [
+            'matches' => $incidents->count(),
+            'resolved' => $resolved,
+            'rolled_back' => $rolledBack,
+            'success_rate' => $closed > 0 ? round($resolved / $closed, 2) : null,
+            'last_successful_fix' => $lastSuccessfulFix?->toArray(),
+            'incidents' => $incidents->take(10)->values()->toArray(),
+        ];
+
+        return response()->json(['data' => $data, 'provenance' => UntrustedText::provenance($data)]);
     }
 }

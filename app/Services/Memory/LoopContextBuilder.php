@@ -64,6 +64,7 @@ class LoopContextBuilder
             'at' => $record->occurred_at?->toISOString(),
             'stage' => $record->stage,
             'platform' => $record->platform,
+            'written_by' => $record->writer, // EA-5: which service's token wrote it (null before EA-2)
             'signature' => $record->signature,
             'summary' => $this->summarise($record),
         ])->values()->all();
