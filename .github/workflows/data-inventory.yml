@@ -1,0 +1,57 @@
+name: Data Inventory
+
+# Read-only: what the store holds, as counts, for the POPIA data map (EA-4) and for sizing (EA-6). Prints table row
+# counts, and loop_records / ops_incidents grouped by platform, subject type, stage and writer, plus the oldest and
+# newest dates. Never a value from a record: no ids, labels, details or anything a person could be found by. Fixed
+# command on purpose: this workflow must never become a general remote shell. The repository is public.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Count what the store holds
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Inventory
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+              "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+              DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}" \
+              'bash -s' <<'INVENTORY'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          mkdir -p "$HOME/tmp"
+          cat > "$HOME/tmp/data-inventory.php" <<'PHPEOF'
+          <?php
+          $db = \Illuminate\Support\Facades\DB::connection();
+          $safe = fn ($v) => preg_replace('/[^a-z0-9:_.-]/i', '?', mb_substr((string) $v, 0, 40));
+          echo "== tables (rows)".PHP_EOL;
+          foreach (['loop_records', 'ops_incidents', 'record_revisions', 'participation_consents', 'knowledge_outcomes', 'ops_recall_events', 'users', 'personal_access_tokens', 'notifications', 'jobs', 'failed_jobs', 'sessions', 'cache'] as $t) {
+              if (\Illuminate\Support\Facades\Schema::hasTable($t)) { echo $t.'='.$db->table($t)->count().PHP_EOL; }
+          }
+          echo "== loop_records by platform | subject_type | stage | writer (count, oldest, newest)".PHP_EOL;
+          $hasWriter = \Illuminate\Support\Facades\Schema::hasColumn('loop_records', 'writer');
+          foreach ($db->table('loop_records')->selectRaw('platform, subject_type, stage, '.($hasWriter ? 'writer' : "'' as writer").', count(*) c, min(occurred_at) a, max(occurred_at) b')->groupBy('platform', 'subject_type', 'stage', 'writer')->orderByDesc('c')->limit(80)->get() as $r) {
+              echo implode(' | ', [$safe($r->platform), $safe($r->subject_type), $safe($r->stage), $safe($r->writer), $r->c, substr((string) $r->a, 0, 10), substr((string) $r->b, 0, 10)]).PHP_EOL;
+          }
+          echo "loop_records with user_id=".$db->table('loop_records')->whereNotNull('user_id')->count().' with team_id='.$db->table('loop_records')->whereNotNull('team_id')->count().PHP_EOL;
+          echo "== ops_incidents by platform | status (count, oldest, newest)".PHP_EOL;
+          foreach ($db->table('ops_incidents')->selectRaw('platform, status, count(*) c, min(detected_at) a, max(detected_at) b')->groupBy('platform', 'status')->orderByDesc('c')->limit(60)->get() as $r) {
+              echo implode(' | ', [$safe($r->platform), $safe($r->status), $r->c, substr((string) $r->a, 0, 10), substr((string) $r->b, 0, 10)]).PHP_EOL;
+          }
+          PHPEOF
+          php artisan tinker --execute 'require getenv("HOME")."/tmp/data-inventory.php";'
+          rm -f "$HOME/tmp/data-inventory.php"
+          INVENTORY
