@@ -1,10 +1,10 @@
 ---
 title: Dot.Memory — Platform Wiki
 version: 0.10.0
-status: draft
+status: live
 owners: [Memory Platform Lead]
 platform-id: dot-memory
-last-review: 2026-08-07
+last-review: 2026-12-02
 ---
 
 # Dot.Memory

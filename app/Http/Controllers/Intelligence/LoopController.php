@@ -9,6 +9,7 @@ use App\Services\Api\RecordRevisions;
 use App\Services\Memory\LoopContextBuilder;
 use App\Services\Memory\LoopRecordAccess;
 use App\Services\Memory\UntrustedText;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -144,15 +145,42 @@ class LoopController extends Controller
         // history the system grades itself against. Only the service that wrote
         // a record may change it, and the previous values are kept (EA-2).
         if ($existing !== null) {
-            $updated = $this->revisions->update($existing, $existing->event_id, [...$validated, 'stage' => $stage], $writer);
-
-            return response()->json(['data' => $updated], 200);
+            return $this->replay($existing, $validated, $stage, $writer);
         }
 
         $record = new LoopRecord([...$validated, 'stage' => $stage]);
         $record->setAttribute('writer', $writer);
-        $record->save();
+
+        try {
+            $record->save();
+        } catch (UniqueConstraintViolationException) {
+            // Two first writes of one event at the same moment: the loser is a replay of the winner, not an error (EA-10).
+            $existing = LoopRecord::query()->where('event_id', $validated['event_id'])->firstOrFail();
+
+            return $this->replay($existing, $validated, $stage, $writer);
+        }
 
         return response()->json(['data' => $record], 201);
+    }
+
+    /**
+     * A repeat of an event that is already stored. The stage an event belongs to is fixed when it is first written: the same event
+     * id sent to a different stage's endpoint would turn an observation into a decision or an outcome and leave the old stage's
+     * facets behind, so it is refused (EA-10).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function replay(LoopRecord $existing, array $validated, string $stage, string $writer): JsonResponse
+    {
+        if ($existing->stage !== $stage) {
+            return response()->json([
+                'code' => 'stage_mismatch',
+                'message' => 'This event was recorded as a different stage of the loop and cannot be re-sent as another.',
+            ], 409);
+        }
+
+        $updated = $this->revisions->update($existing, $existing->event_id, [...$validated, 'stage' => $stage], $writer);
+
+        return response()->json(['data' => $updated], 200);
     }
 }

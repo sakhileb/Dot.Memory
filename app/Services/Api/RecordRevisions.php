@@ -37,19 +37,51 @@ final class RecordRevisions
         $this->assertOwnedBy($record, $writer);
 
         return DB::transaction(function () use ($record, $key, $changes, $writer): Model {
+            $previous = $record->attributesToArray();
+
+            $record->fill($changes);
+            $record->setAttribute('writer', $record->getAttribute('writer') ?? $writer);
+
+            // An identical replay changes nothing, so it stores no revision (EA-10): a retrying sender must not fill the
+            // revision table with copies of one record.
+            if ($this->unchanged($record, $previous)) {
+                return $record;
+            }
+
             DB::table('record_revisions')->insert([
                 'record_type' => $record->getTable(),
                 'record_key' => $key,
                 'writer' => $writer,
-                'previous' => encrypt($record->attributesToArray()),
+                'previous' => encrypt($previous),
                 'created_at' => now(),
             ]);
 
-            $record->fill($changes);
-            $record->setAttribute('writer', $record->getAttribute('writer') ?? $writer);
             $record->save();
 
             return $record->refresh();
         });
+    }
+
+    /**
+     * Whether the record, as it would now be saved, reads the same as it did before. Compared on the decrypted values the app sees,
+     * because an encrypted column is written with a fresh nonce every time and so always looks different on disk.
+     *
+     * @param  array<string, mixed>  $previous
+     */
+    private function unchanged(Model $record, array $previous): bool
+    {
+        $now = $record->attributesToArray();
+
+        foreach ($now as $name => $value) {
+            if ($name === 'updated_at') {
+                continue;
+            }
+
+            if (json_encode($value) !== json_encode($previous[$name] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

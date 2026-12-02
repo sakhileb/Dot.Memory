@@ -30,7 +30,7 @@
 
     <h3 class="dot-card__title dot-card__title--spaced">Retrieval SLA Attainment</h3>
     <div wire:loading.delay class="dot-loading-overlay">
-        <span class="material-symbols-rounded dot-spin" class="dot-spinner-icon">progress_activity</span>
+        <span class="material-symbols-rounded dot-spin" aria-hidden="true" class="dot-spinner-icon">progress_activity</span>
     </div>
     <div wire:loading.remove.delay style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;">
         @forelse($this->classes as $class)
@@ -76,8 +76,8 @@
                 @if ($recordingClassId === $class->id)
                     <div style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--rule);">
                         <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.4rem;">
-                            <input aria-label="Observationwindowstart" type="datetime-local" wire:model="observationWindowStart" class="dot-input" style="font-size:11px;">
-                            <input aria-label="Observationwindowend" type="datetime-local" wire:model="observationWindowEnd" class="dot-input" style="font-size:11px;">
+                            <input aria-label="Observation window start" type="datetime-local" wire:model="observationWindowStart" class="dot-input" style="font-size:11px;">
+                            <input aria-label="Observation window end" type="datetime-local" wire:model="observationWindowEnd" class="dot-input" style="font-size:11px;">
                         </div>
                         @error('observationWindowStart') <div style="color:var(--bad);font-size:10px;">{{ $message }}</div> @enderror
                         @error('observationWindowEnd') <div style="color:var(--bad);font-size:10px;">{{ $message }}</div> @enderror

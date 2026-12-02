@@ -1,6 +1,6 @@
 <x-dot.panel title="Index inventory" flush>
     <div wire:loading.delay class="dot-loading-overlay">
-        <span class="material-symbols-rounded dot-spin">progress_activity</span>
+        <span class="material-symbols-rounded dot-spin" aria-hidden="true">progress_activity</span>
     </div>
     <div wire:loading.remove.delay class="dot-scroll-x">
         <table class="dot-ledger">

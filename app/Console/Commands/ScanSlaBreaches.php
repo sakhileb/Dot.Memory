@@ -70,6 +70,12 @@ class ScanSlaBreaches extends Command
                 return;
             }
 
+            // An observation that was already escalated and then acknowledged is not escalated again by tomorrow's scan (EA-10):
+            // the person has dealt with that breach. A new observation that still breaches is a new escalation.
+            if (RetrievalSlaEscalation::where('retrieval_class_id', $class->id)->where('retrieval_observation_id', $observation->id)->exists()) {
+                return;
+            }
+
             RetrievalSlaEscalation::create([
                 'retrieval_class_id' => $class->id,
                 'retrieval_observation_id' => $observation->id,
