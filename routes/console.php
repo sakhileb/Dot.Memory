@@ -5,7 +5,6 @@ use App\Console\Commands\BackupSqliteDatabase;
 use App\Console\Commands\PruneParticipation;
 use App\Console\Commands\ScanSlaBreaches;
 use App\Http\Controllers\SchedulerProbeController;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
