@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Database\Factories\TeamFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Jetstream\Events\TeamCreated;
 use Laravel\Jetstream\Events\TeamDeleted;
 use Laravel\Jetstream\Events\TeamUpdated;
@@ -17,7 +19,7 @@ class Team extends JetstreamTeam
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'name',
@@ -36,16 +38,11 @@ class Team extends JetstreamTeam
     ];
 
     /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
+     * @var array<string, string>
      */
-    protected function casts(): array
-    {
-        return [
-            'personal_team' => 'boolean',
-        ];
-    }
+    protected $casts = [
+        'personal_team' => 'boolean',
+    ];
 
     // Note: Dot.Memory's storage/retrieval telemetry (StorageTier, Index,
     // RetrievalClass, RetrievalObservation, DurabilityOutcome) is
@@ -53,4 +50,22 @@ class Team extends JetstreamTeam
     // platform (see wiki.md §7), so Team intentionally has no relations
     // into the domain models below. Teams here exist only to gate
     // human access to the monitoring dashboard (Jetstream Teams shell).
+
+    /**
+     * Typed copies of the Jetstream relations (same keys and models).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * @return HasMany<TeamInvitation, $this>
+     */
+    public function teamInvitations(): HasMany
+    {
+        return $this->hasMany(TeamInvitation::class);
+    }
 }

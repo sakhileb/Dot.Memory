@@ -22,12 +22,12 @@ class KnowledgeOutcome extends Model
 
     protected $fillable = ['decision_event_id', 'contribution_ref', 'outcome', 'actor_ref', 'decided_at'];
 
-    protected function casts(): array
-    {
-        return [
-            'decided_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'decided_at' => 'datetime',
+    ];
 
     protected static function booted(): void
     {

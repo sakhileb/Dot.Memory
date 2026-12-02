@@ -17,8 +17,11 @@ final class ApiWriter
         $user = $request->user();
         $token = $user?->currentAccessToken();
 
-        if ($token instanceof PersonalAccessToken && is_string($token->name) && $token->name !== '') {
-            return substr($token->name, 0, 100);
+        // A token's name can be null (a token made without one): that falls back to the user id below.
+        $name = $token instanceof PersonalAccessToken ? (string) $token->name : '';
+
+        if ($name !== '') {
+            return substr($name, 0, 100);
         }
 
         return 'user:'.($user?->getAuthIdentifier() ?? 'unknown');

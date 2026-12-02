@@ -34,15 +34,18 @@ class Index extends Model
         'last_rebuilt_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'version' => 'integer',
-            'entry_count' => 'integer',
-            'last_rebuilt_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'version' => 'integer',
+        'entry_count' => 'integer',
+        'last_rebuilt_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<StorageTier, $this>
+     */
     public function storageTier(): BelongsTo
     {
         return $this->belongsTo(StorageTier::class);

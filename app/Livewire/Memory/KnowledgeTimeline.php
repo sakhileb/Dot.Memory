@@ -22,8 +22,8 @@ class KnowledgeTimeline extends Component
     public const MAX_INCIDENTS = 400;
 
     /**
-     * @return Collection<string, Collection<int, array{at: Carbon, icon: string, text: string, link: string|null}>>
-     *                                                                                                               Keyed by human day label, newest day first.
+     * @return Collection<int|string, Collection<int, mixed>>
+     *                                                        Keyed by human day label, newest day first.
      */
     #[Computed]
     public function days(): Collection

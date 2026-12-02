@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * One stage of an intelligence loop (Dot.Brain's
@@ -15,6 +16,10 @@ use Illuminate\Database\Eloquent\Model;
  * third-party tenant content. Envelope columns are queryable so Memory can
  * group, count and grade; the narrative stays in the encrypted `detail`
  * blob, which Memory stores without reading (wiki.md §2, carve-out 0.7.0).
+ *
+ * @property Carbon|null $occurred_at
+ * @property-read string|null $writer
+ * @property-read int|string|null $total the count a grouped query selects
  */
 class LoopRecord extends Model
 {
@@ -40,14 +45,14 @@ class LoopRecord extends Model
         'detail', 'occurred_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'confidence' => 'float',
-            'risk' => 'float',
-            'requires_approval' => 'boolean',
-            'detail' => 'encrypted:array',
-            'occurred_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'confidence' => 'float',
+        'risk' => 'float',
+        'requires_approval' => 'boolean',
+        'detail' => 'encrypted:array',
+        'occurred_at' => 'datetime',
+    ];
 }

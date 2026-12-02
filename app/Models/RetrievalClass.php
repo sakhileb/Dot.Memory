@@ -38,21 +38,27 @@ class RetrievalClass extends Model
         'breach_action',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'p95_target_ms' => 'integer',
-            'p99_target_ms' => 'integer',
-            'completeness_required' => 'boolean',
-            'zero_loss_required' => 'boolean',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'p95_target_ms' => 'integer',
+        'p99_target_ms' => 'integer',
+        'completeness_required' => 'boolean',
+        'zero_loss_required' => 'boolean',
+    ];
 
+    /**
+     * @return BelongsTo<StorageTier, $this>
+     */
     public function storageTier(): BelongsTo
     {
         return $this->belongsTo(StorageTier::class);
     }
 
+    /**
+     * @return HasMany<RetrievalObservation, $this>
+     */
     public function observations(): HasMany
     {
         return $this->hasMany(RetrievalObservation::class);
