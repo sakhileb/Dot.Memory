@@ -41,8 +41,9 @@ class BackupSqliteDatabaseTest extends TestCase
             ->expectsOutputToContain('Backup written to')
             ->assertSuccessful();
 
-        $today = $backups.'/memory-'.now()->format('Y-m-d').'.sqlite';
-        $this->assertFileExists($today);
+        $written = array_values(glob($backups.'/memory-'.now()->format('Y-m-d').'-*.sqlite') ?: []);
+        $this->assertCount(1, $written, 'each run writes its own timestamped copy, so a second deploy the same day cannot overwrite the first');
+        $today = $written[0];
 
         $copy = new \SQLite3($today, SQLITE3_OPEN_READONLY);
         $this->assertSame('kept', $copy->querySingle('select name from t'));

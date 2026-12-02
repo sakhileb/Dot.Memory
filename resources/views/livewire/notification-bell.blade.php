@@ -1,6 +1,6 @@
 <div style="position:relative;" x-data @click.outside="$wire.open = false">
-    <button wire:click="toggle" class="topbar-btn" title="Notifications" style="position:relative;">
-        <span class="material-symbols-rounded">notifications</span>
+    <button wire:click="toggle" class="topbar-btn" title="Notifications" aria-label="Notifications" style="position:relative;">
+        <span class="material-symbols-rounded" aria-hidden="true">notifications</span>
         @if($this->unreadCount > 0)
             <span style="position:absolute;top:-2px;right:-2px;min-width:15px;height:15px;padding:0 3px;border-radius:100px;background:var(--bad);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:1;">
                 {{ $this->unreadCount > 9 ? '9+' : $this->unreadCount }}
@@ -19,7 +19,7 @@
 
         @if($this->notifications->isEmpty())
             <div style="text-align:center;padding:2rem 1rem;">
-                <span class="material-symbols-rounded" style="font-size:30px;color:var(--text-ghost);display:block;margin-bottom:0.5rem;">notifications_off</span>
+                <span class="material-symbols-rounded" aria-hidden="true" style="font-size:30px;color:var(--text-ghost);display:block;margin-bottom:0.5rem;">notifications_off</span>
                 <p style="font-size:0.75rem;color:var(--text-faint);margin:0;">No notifications yet.</p>
             </div>
         @else

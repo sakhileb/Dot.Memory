@@ -7,6 +7,7 @@ use App\Models\OpsIncident;
 use App\Services\Api\ApiWriter;
 use App\Services\Api\RecordRevisions;
 use App\Services\Memory\UntrustedText;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,12 +59,20 @@ class OpsIncidentController extends Controller
 
         // Only the service that wrote an incident may change it; the previous values are kept (EA-2).
         if ($existing !== null) {
-            return response()->json(['data' => $this->revisions->update($existing, $existing->incident_uid, $validated, $writer)], 200);
+            return $this->upsertExisting($existing, $validated, $writer);
         }
 
         $incident = new OpsIncident($validated);
         $incident->setAttribute('writer', $writer);
-        $incident->save();
+
+        try {
+            $incident->save();
+        } catch (UniqueConstraintViolationException) {
+            // Two first writes of one incident at the same moment: the loser is a replay of the winner, not an error (EA-10).
+            $existing = OpsIncident::query()->where('incident_uid', $validated['incident_uid'])->firstOrFail();
+
+            return $this->upsertExisting($existing, $validated, $writer);
+        }
 
         return response()->json(['data' => $incident], 201);
     }
@@ -90,7 +99,28 @@ class OpsIncidentController extends Controller
 
         $validated = UntrustedText::cleanPayload($validated); // EA-5
 
+        // The status and its resolved date move together (EA-10): resolving stamps the date, reopening clears it, and an explicit
+        // date from the caller wins.
+        if (array_key_exists('status', $validated) && ! array_key_exists('resolved_at', $validated)) {
+            $validated['resolved_at'] = $validated['status'] === 'resolved' ? ($incident->resolved_at ?? now()) : null;
+        }
+
         return response()->json(['data' => $this->revisions->update($incident, $incidentUid, $validated, ApiWriter::of($request))]);
+    }
+
+    /**
+     * A repeat or late write of an incident that already exists. A resolved incident is not reopened by the upsert: a sender that
+     * replays an old "open" message after the fix was recorded must not undo it. Reopening is an explicit PATCH.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function upsertExisting(OpsIncident $existing, array $validated, string $writer): JsonResponse
+    {
+        if ($existing->status === 'resolved' && ($validated['status'] ?? 'resolved') !== 'resolved') {
+            unset($validated['status'], $validated['resolved_at']);
+        }
+
+        return response()->json(['data' => $this->revisions->update($existing, $existing->incident_uid, $validated, $writer)], 200);
     }
 
     /**

@@ -27,6 +27,13 @@ jobs:
           echo '::error::Confirmation input was not "deploy" -- aborting.'
           exit 1
 
+      # EA-10 (N-O1): only ever from main, and the host installs exactly the commit this run was started on.
+      - name: Refuse runs that are not on main
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Run this workflow from main (it was dispatched from ${GITHUB_REF})."
+          exit 1
+
       - name: Set up SSH
         run: |
           mkdir -p ~/.ssh
@@ -39,6 +46,7 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
               DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}" \
+              DEPLOY_SHA="${{ github.sha }}" \
               'bash -s' <<'DEPLOY'
           set -euo pipefail
           cd "$DEPLOY_PATH"
@@ -90,11 +98,14 @@ jobs:
           fi
           echo "== pre-migration backup: $(ls -1t storage/backups/memory-*.sqlite 2>/dev/null | head -1 | xargs -r basename || echo 'none (database is not SQLite)')"
 
-          git reset --hard origin/main
+          # The commit this run was started on, and only if it is on main: not whatever origin/main has become since.
+          git cat-file -e "$DEPLOY_SHA^{commit}" || { echo "::error::$DEPLOY_SHA was not fetched from origin."; $PHP artisan up || true; exit 1; }
+          git merge-base --is-ancestor "$DEPLOY_SHA" origin/main || { echo "::error::$DEPLOY_SHA is not on origin/main; refusing to deploy it."; $PHP artisan up || true; exit 1; }
+          git reset --hard "$DEPLOY_SHA"
           composer install --no-interaction --optimize-autoloader --no-dev
 
           # Built frontend assets are COMMITTED in public/build -- no npm.
-          $PHP artisan migrate --force
+          $PHP artisan migrate --force || { echo "::error::migrate failed. The site is left in maintenance mode on purpose: the pre-migration copy is in storage/backups, and 'php artisan up' brings the site back once the database has been checked."; exit 1; }
 
           $PHP artisan config:cache
           $PHP artisan route:cache

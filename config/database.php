@@ -41,9 +41,12 @@ return [
             // EA-6: wait up to 5 s for a concurrent writer instead of failing at once with "database is locked"
             // (the guardian, Dot.Central, InfoDot and the scheduler all write to the one file).
             'busy_timeout' => (int) env('DB_BUSY_TIMEOUT', 5000),
-            'journal_mode' => null,
-            'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // EA-10: a transaction that starts with a read and later writes (the API rate limiter's cache write, an upsert) fails at
+            // once with "database is locked" under DEFERRED, whatever the busy timeout is. IMMEDIATE takes the write lock when
+            // the transaction begins, so overlapping writers queue instead of failing; WAL lets readers carry on meanwhile.
+            'journal_mode' => env('DB_JOURNAL_MODE', 'wal'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'normal'),
+            'transaction_mode' => env('DB_TRANSACTION_MODE', 'IMMEDIATE'),
         ],
 
         'mysql' => [

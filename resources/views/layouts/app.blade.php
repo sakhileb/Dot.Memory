@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Dot.Memory</title>
+    <title>@php($pageName = \Illuminate\Support\Str::of((string) request()->route()?->getName())->replace(['.', '-', '_'], ' ')->title()->toString()){{ $pageName !== '' ? $pageName.' · ' : '' }}Dot.Memory</title>
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
@@ -81,7 +81,7 @@
             --text-muted: #46505c;
             --text-quiet: #525c68;   /* 6.8:1 on panel, 5.9:1 on sunken */
             --text-faint: #5f6a77;   /* 5.5:1 on panel, 4.7:1 on sunken */
-            --text-ghost: #a3acb6;
+            --text-ghost: #a3acb6; /* decorative only: below 4.5:1, never used for text a person has to read */
 
             /* Signal amber. The logo already carries this colour, and it
                is what every real control room uses to mean "look here" --
@@ -335,7 +335,7 @@
         .dot-readout { display:flex; flex-direction:column; gap:0.5rem; }
         .dot-readout__label { min-height:2.2em; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.11em; color:var(--text-faint); }
         .dot-readout__value { font-family:'IBM Plex Mono',monospace; font-variant-numeric:tabular-nums; font-size:1.9rem; font-weight:500; line-height:1; color:var(--text); letter-spacing:-0.02em; }
-        .dot-readout__pad { color:var(--text-ghost); }
+        .dot-readout__pad { color:var(--text-faint); }
         .dot-readout__unit { font-size:0.8rem; color:var(--text-quiet); margin-left:0.2rem; letter-spacing:0; }
         .dot-readout__value--signal { color:var(--signal); }
         .dot-readout__value--ok { color:var(--ok); }
@@ -564,7 +564,7 @@
         .dot-disclosure:hover { color:var(--text-muted); }
         .dot-disclosure .material-symbols-rounded { font-size:16px; color:var(--text-faint); transition:transform .14s ease; }
         .dot-disclosure[aria-expanded="true"] .material-symbols-rounded { transform:rotate(180deg); }
-        .dot-disclosure__hint { font-size:var(--t-micro); font-weight:400; color:var(--text-ghost); }
+        .dot-disclosure__hint { font-size:var(--t-micro); font-weight:400; color:var(--text-faint); }
         .dot-code { background:var(--panel-sunken); border:1px solid var(--rule); border-radius:var(--r-sm); padding:1rem; font-family:'IBM Plex Mono',monospace; font-size:var(--t-xs); color:var(--text-muted); line-height:1.6; margin:1rem 0 0; }
 
         /* Timeline & insights ----------------------------------------- */
@@ -578,7 +578,7 @@
         .dot-event__text { flex:1; font-size:var(--t-body); color:var(--text-muted); line-height:1.5; }
         .dot-event__text a { color:var(--text-muted); text-decoration:none; }
         .dot-event__text a:hover { color:var(--text); }
-        .dot-event__time { font-size:var(--t-xs); color:var(--text-ghost); white-space:nowrap; }
+        .dot-event__time { font-size:var(--t-xs); color:var(--text-faint); white-space:nowrap; }
 
         .dot-lede-label--spaced { margin-top:1.4rem; }
         .dot-btn { display:inline-flex; align-items:center; gap:0.4rem; padding:0.5rem 0.9rem; border-radius:var(--r); background:var(--accent-quiet); border:1px solid rgba(129,140,248,0.28); color:var(--accent); font-size:var(--t-sm); font-weight:600; text-decoration:none; cursor:pointer; font-family:inherit; }
@@ -622,7 +622,7 @@
         .dot-toast__icon { font-size:18px; flex-shrink:0; margin-top:0.05rem; }
         .dot-toast__text { flex:1; min-width:0; font-size:var(--t-sm); color:var(--text-muted); line-height:1.5; }
         .dot-toast__title { display:block; color:var(--text); font-weight:600; margin-bottom:0.1rem; }
-        .dot-toast__close { background:none; border:0; color:var(--text-ghost); cursor:pointer; display:flex; padding:0; }
+        .dot-toast__close { background:none; border:0; color:var(--text-faint); cursor:pointer; display:flex; padding:0; }
         .dot-toast__close:hover { color:var(--text-muted); }
         .dot-toast__close .material-symbols-rounded { font-size:16px; }
         .dot-toast--success .dot-toast__icon { color:var(--ok); }
@@ -680,40 +680,40 @@
 
         <nav class="sidebar-nav">
             <a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">home</span>
+                <span class="material-symbols-rounded nav-icon" aria-hidden="true">home</span>
                 Overview
             </a>
 
             <div class="nav-section-label">Knowledge</div>
             <a href="{{ route('knowledge.index') }}" class="nav-item {{ request()->routeIs('knowledge.index') || request()->routeIs('knowledge.show') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">psychology</span>
+                <span class="material-symbols-rounded nav-icon" aria-hidden="true">psychology</span>
                 What we know
             </a>
             <a href="{{ route('knowledge.timeline') }}" class="nav-item {{ request()->routeIs('knowledge.timeline') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">timeline</span>
+                <span class="material-symbols-rounded nav-icon" aria-hidden="true">timeline</span>
                 Timeline
             </a>
             <a href="{{ route('knowledge.patterns') }}" class="nav-item {{ request()->routeIs('knowledge.patterns') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">repeat</span>
+                <span class="material-symbols-rounded nav-icon" aria-hidden="true">repeat</span>
                 Patterns
             </a>
 
             <div class="nav-section-label">Reliability</div>
             <a href="{{ route('reliability.index') }}" class="nav-item {{ request()->routeIs('reliability.*') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">speed</span>
+                <span class="material-symbols-rounded nav-icon" aria-hidden="true">speed</span>
                 SLA Dashboard
             </a>
             <a href="{{ route('indexes.index') }}" class="nav-item {{ request()->routeIs('indexes.*') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">storage</span>
+                <span class="material-symbols-rounded nav-icon" aria-hidden="true">storage</span>
                 Index Inventory
             </a>
             <a href="{{ route('durability.index') }}" class="nav-item {{ request()->routeIs('durability.*') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">verified</span>
+                <span class="material-symbols-rounded nav-icon" aria-hidden="true">verified</span>
                 Durability Outcomes
             </a>
             <div class="sidebar-divider" style="margin:10px 0;"></div>
             <a href="{{ route('profile.show') }}" class="nav-item {{ request()->routeIs('profile.show') ? 'active' : '' }}">
-                <span class="material-symbols-rounded nav-icon">manage_accounts</span>
+                <span class="material-symbols-rounded nav-icon" aria-hidden="true">manage_accounts</span>
                 Profile & Settings
             </a>
         </nav>

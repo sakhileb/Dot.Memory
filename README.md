@@ -8,7 +8,7 @@
 
 <br />
 
-![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?style=flat-square&logo=laravel&logoColor=white) ![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?style=flat-square&logo=php&logoColor=white) ![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?style=flat-square) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white) ![PHP](https://img.shields.io/badge/PHP-8.5-777BB4?style=flat-square&logo=php&logoColor=white) ![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?style=flat-square) ![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
 <br /><br />
 
@@ -18,34 +18,20 @@
 
 ---
 
-## ⚠️ Status: unverified hand-authored scaffolding
+## Status: running in production
 
-This codebase was hand-authored in an environment **without PHP, Composer, or PostgreSQL**. No
-migration has run, no test has executed, and no `composer install` has occurred. Every file here
-is scaffolding written by careful reading and pattern-matching against a real, previously verified
-sibling app (Dot.Billing) — not something that has been proven to boot. Treat this as a strong
-first draft that needs a real `composer install && php artisan migrate && php artisan test` pass
-before anyone trusts it. See the wiki's changelog for the same note in context.
+Dot.Memory is live at `memory.infodot.co.za` on one SQLite file (the shared cPanel host). It runs on Laravel 13 and PHP 8.5; the
+test suite (SQLite in memory), Pint, PHPStan level 5 with no baseline, the front-end build and the dependency audit gate every
+change in CI. This file used to say the code was unverified scaffolding: that was true of the first draft and has not been true for a long
+time.
 
-## What is Dot.Memory?
+Besides the monitoring models in the table below, the platform now stores the ecosystem's incident archive and intelligence-loop
+records (`OpsIncident`, `LoopRecord`, with their free-text parts encrypted at rest), knowledge outcomes, participation consent and the
+revision history of every record another service changes. The "no field that can hold tenant content" rule below describes the
+storage-monitoring tables only; the encrypted incident and loop records hold operational narrative written by Dot platforms about
+themselves, not their customers' content. `wiki.md` is the authoritative description.
 
-Dot.Memory is the persistence substrate for the Dot Ecosystem: knowledge-graph storage, vector
-indexes for semantic retrieval, and the audit trails every other platform's governance gates write
-to. It is infrastructure, not a knowledge consumer.
-
-The one rule that shapes everything in this repository: **Dot.Memory the infrastructure stores
-knowledge without reading it; Dot.Memory the platform publishes only its own operational
-telemetry** (latency, durability, integrity — never content). See `wiki.md` for the full
-architecture blueprint this app follows.
-
-## Domain model (this MVP)
-
-A monitoring/observability app over shared, ecosystem-level storage infrastructure — not the
-storage system itself, and not per-team (tenant key = the owning platform that published the
-content, per `wiki.md` §7; Jetstream Teams here only gate human access to the dashboard):
-
-| Model | Table | Represents |
-|---|---|---|
+---|---|---|
 | `StorageTier` | `storage_tiers` | hot / warm / cold, with latency targets |
 | `Index` | `indexes` | graph / vector / audit-log indexes, keyed by id + version |
 | `RetrievalClass` | `retrieval_classes` | the four named SLA contracts (`retr:agent-context:hot`, `retr:surface:hot`, `retr:audit:warm`, `retr:archive:cold`) |

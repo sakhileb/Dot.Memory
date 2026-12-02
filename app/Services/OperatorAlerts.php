@@ -28,8 +28,19 @@ final class OperatorAlerts
                 Notification::send($operator, new OperatorAlert($title, $body, $action, $url, $kind));
             } catch (Throwable $e) {
                 report($e);
+
+                // The mailer can throw after the bell row was already written. Only write the bell row now if it is not there yet,
+                // so a failing mailer never doubles the bell entry (EA-10).
                 try {
-                    Notification::sendNow($operator, new OperatorAlert($title, $body, $action, $url, $kind), ['database']);
+                    $alreadyThere = $operator->notifications()
+                        ->where('type', OperatorAlert::class)
+                        ->where('created_at', '>=', now()->subMinute())
+                        ->where('data', 'like', '%'.substr(json_encode($title), 1, -1).'%')
+                        ->exists();
+
+                    if (! $alreadyThere) {
+                        Notification::sendNow($operator, new OperatorAlert($title, $body, $action, $url, $kind), ['database']);
+                    }
                 } catch (Throwable $inner) {
                     report($inner);
                 }

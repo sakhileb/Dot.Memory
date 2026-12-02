@@ -23,7 +23,14 @@ class BackupSqliteDatabase extends Command
 
     public function handle(): int
     {
-        $result = $this->backup();
+        try {
+            $result = $this->backup();
+        } catch (\Throwable $e) {
+            // A target that cannot be opened or a failing copy is a failed backup like any other, and must reach a person (EA-10).
+            report($e);
+            $this->error('The backup failed: '.$e->getMessage());
+            $result = self::FAILURE;
+        }
 
         // EA-7: a failed copy of the ecosystem's memory reaches a person (bell and mail), not just the log.
         if ($result === self::FAILURE) {
@@ -64,7 +71,7 @@ class BackupSqliteDatabase extends Command
             return self::FAILURE;
         }
 
-        $target = $directory.'/memory-'.now()->format('Y-m-d').'.sqlite';
+        $target = $directory.'/memory-'.now()->format('Y-m-d-His').'.sqlite';
 
         DB::connection('sqlite')->getPdo();
 

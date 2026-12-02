@@ -65,6 +65,20 @@ class ScanSlaBreachesTest extends TestCase
         ]);
     }
 
+    public function test_an_acknowledged_breach_is_not_escalated_again_by_the_next_scan(): void
+    {
+        Notification::fake();
+        User::factory()->create(['is_operator' => true]);
+        $class = $this->makeClass(['class_key' => RetrievalClass::AUDIT, 'p95_target_ms' => 30_000, 'completeness_required' => true, 'zero_loss_required' => false, 'breach_action' => 'Escalate']);
+        $this->makeObservation($class, ['p95_latency_ms' => 45_000, 'sla_met' => true, 'degraded_mode_triggered' => false]);
+
+        $this->artisan('memory:scan-sla-breaches');
+        RetrievalSlaEscalation::query()->update(['status' => 'acknowledged']);
+        $this->artisan('memory:scan-sla-breaches');
+
+        $this->assertSame(1, RetrievalSlaEscalation::count(), 'the same observation is not escalated twice');
+    }
+
     public function test_rescanning_refreshes_the_linked_observation_but_preserves_detected_at(): void
     {
         $class = $this->makeClass(['class_key' => RetrievalClass::ARCHIVE, 'p95_target_ms' => 86_400_000, 'zero_loss_required' => true, 'breach_action' => 'Integrity incident, mandatory pack']);
