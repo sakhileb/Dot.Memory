@@ -16,6 +16,8 @@ use Livewire\Component;
  * text search covers the translated headline plus the decrypted record
  * narrative. EA-6: shown a page at a time, and a search reads at most the
  * newest SEARCH_SCAN entries (the text only exists after decryption).
+ *
+ * @phpstan-import-type Human from \App\Services\Memory\KnowledgeTranslator
  */
 class KnowledgeBrowser extends Component
 {
@@ -58,7 +60,7 @@ class KnowledgeBrowser extends Component
     }
 
     /**
-     * @return Collection<int, array{incident: OpsIncident, human: array<string, mixed>}>
+     * @return Collection<int, array{incident: OpsIncident, human: Human}>
      */
     #[Computed]
     public function entries(): Collection

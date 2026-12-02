@@ -203,7 +203,7 @@ class KnowledgeRecommendations
             'rationale' => $this->rationale($this->firstOf($detail, ['rationale', 'decision.rationale'])),
             'rule_version' => $this->scalarOrNull($this->firstOf($detail, ['rule_version', 'decision.rule_version'])),
             'decided_at' => $record->occurred_at?->toISOString(),
-            'status' => $outcome?->outcome ?? 'open',
+            'status' => $outcome->outcome ?? 'open',
             'outcome_at' => $outcome?->decided_at->toISOString(),
         ];
     }
@@ -248,7 +248,7 @@ class KnowledgeRecommendations
     private function detailOf(LoopRecord $record): array
     {
         try {
-            $detail = $record->detail;
+            $detail = $record->getAttributeValue('detail');
         } catch (DecryptException) {
             return [];
         }

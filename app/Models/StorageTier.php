@@ -23,23 +23,32 @@ class StorageTier extends Model
         'backing',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'latency_target_ms' => 'integer',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'latency_target_ms' => 'integer',
+    ];
 
+    /**
+     * @return HasMany<Index, $this>
+     */
     public function indexes(): HasMany
     {
         return $this->hasMany(Index::class);
     }
 
+    /**
+     * @return HasMany<RetrievalClass, $this>
+     */
     public function retrievalClasses(): HasMany
     {
         return $this->hasMany(RetrievalClass::class);
     }
 
+    /**
+     * @return HasMany<DurabilityOutcome, $this>
+     */
     public function durabilityOutcomes(): HasMany
     {
         return $this->hasMany(DurabilityOutcome::class);

@@ -39,19 +39,22 @@ class DurabilityOutcome extends Model
         'verified_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'audit_period_start' => 'datetime',
-            'audit_period_end' => 'datetime',
-            'items_checked' => 'integer',
-            'items_passed' => 'integer',
-            'items_failed' => 'integer',
-            'integrity_score' => 'decimal:4',
-            'verified_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'audit_period_start' => 'datetime',
+        'audit_period_end' => 'datetime',
+        'items_checked' => 'integer',
+        'items_passed' => 'integer',
+        'items_failed' => 'integer',
+        'integrity_score' => 'decimal:4',
+        'verified_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<StorageTier, $this>
+     */
     public function storageTier(): BelongsTo
     {
         return $this->belongsTo(StorageTier::class);

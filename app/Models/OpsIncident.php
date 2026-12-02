@@ -44,13 +44,13 @@ class OpsIncident extends Model
         'record',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'rollback_occurred' => 'boolean',
-            'detected_at' => 'datetime',
-            'resolved_at' => 'datetime',
-            'record' => 'encrypted:array',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'rollback_occurred' => 'boolean',
+        'detected_at' => 'datetime',
+        'resolved_at' => 'datetime',
+        'record' => 'encrypted:array',
+    ];
 }

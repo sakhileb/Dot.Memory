@@ -35,21 +35,24 @@ class RetrievalObservation extends Model
         'degraded_mode_triggered',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'window_start' => 'datetime',
-            'window_end' => 'datetime',
-            'request_count' => 'integer',
-            'failure_count' => 'integer',
-            'p50_latency_ms' => 'integer',
-            'p95_latency_ms' => 'integer',
-            'p99_latency_ms' => 'integer',
-            'sla_met' => 'boolean',
-            'degraded_mode_triggered' => 'boolean',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'window_start' => 'datetime',
+        'window_end' => 'datetime',
+        'request_count' => 'integer',
+        'failure_count' => 'integer',
+        'p50_latency_ms' => 'integer',
+        'p95_latency_ms' => 'integer',
+        'p99_latency_ms' => 'integer',
+        'sla_met' => 'boolean',
+        'degraded_mode_triggered' => 'boolean',
+    ];
 
+    /**
+     * @return BelongsTo<RetrievalClass, $this>
+     */
     public function retrievalClass(): BelongsTo
     {
         return $this->belongsTo(RetrievalClass::class);

@@ -13,12 +13,12 @@ class ParticipationConsent extends Model
 {
     protected $fillable = ['user_uuid', 'granted', 'granted_at', 'revoked_at', 'source'];
 
-    protected function casts(): array
-    {
-        return [
-            'granted' => 'boolean',
-            'granted_at' => 'datetime',
-            'revoked_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'granted' => 'boolean',
+        'granted_at' => 'datetime',
+        'revoked_at' => 'datetime',
+    ];
 }

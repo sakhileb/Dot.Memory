@@ -24,24 +24,33 @@ class RetrievalSlaEscalation extends Model
         'acknowledged_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'detected_at' => 'datetime',
-            'acknowledged_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'detected_at' => 'datetime',
+        'acknowledged_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<RetrievalClass, $this>
+     */
     public function retrievalClass(): BelongsTo
     {
         return $this->belongsTo(RetrievalClass::class);
     }
 
+    /**
+     * @return BelongsTo<RetrievalObservation, $this>
+     */
     public function retrievalObservation(): BelongsTo
     {
         return $this->belongsTo(RetrievalObservation::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function acknowledgedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'acknowledged_by');

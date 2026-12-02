@@ -4,7 +4,7 @@ namespace App\Livewire\Memory;
 
 use App\Models\OpsIncident;
 use App\Services\Memory\KnowledgeTranslator;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
@@ -16,6 +16,8 @@ use Livewire\Component;
  * matters, how much to trust it, what it's connected to, and who has used
  * it. The raw envelope and decrypted narrative stay available behind a
  * collapsed "Technical detail" panel (progressive disclosure).
+ *
+ * @phpstan-import-type Human from \App\Services\Memory\KnowledgeTranslator
  */
 class KnowledgeDetail extends Component
 {
@@ -48,7 +50,7 @@ class KnowledgeDetail extends Component
     /**
      * The same problem's earlier occurrences, translated.
      *
-     * @return Collection<int, array{incident: OpsIncident, human: array<string, mixed>}>
+     * @return Collection<int, array{incident: OpsIncident, human: Human}>
      */
     #[Computed]
     public function relatedKnowledge(): Collection
@@ -68,7 +70,7 @@ class KnowledgeDetail extends Component
     /**
      * Life of this record as plain events, oldest first.
      *
-     * @return list<array{at: Carbon, event: string}>
+     * @return list<array{at: CarbonInterface|null, event: string}>
      */
     #[Computed]
     public function history(): array

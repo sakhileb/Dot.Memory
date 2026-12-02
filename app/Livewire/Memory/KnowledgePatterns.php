@@ -89,6 +89,7 @@ class KnowledgePatterns extends Component
                 ];
             })
             ->sortByDesc(fn (array $pattern): int => $pattern['occurrences'])
+            ->map(fn (array $row): array => self::widen($row))
             ->values();
     }
 
@@ -127,6 +128,7 @@ class KnowledgePatterns extends Component
                 'rolled_back' => $incident->rollback_occurred,
                 'took' => $this->duration($incident),
             ])
+            ->map(fn (array $row): array => self::widen($row))
             ->values();
     }
 
@@ -214,7 +216,7 @@ class KnowledgePatterns extends Component
 
         $peak = max(1, max($weeks));
 
-        return array_values(array_map(
+        return array_map(
             fn (int $count, string $week): array => [
                 'height' => $count === 0 ? 0 : (int) max(4, round(($count / $peak) * 22)),
                 'week' => $week,
@@ -222,7 +224,7 @@ class KnowledgePatterns extends Component
             ],
             $weeks,
             array_keys($weeks),
-        ));
+        );
     }
 
     private function duration(OpsIncident $incident): string
@@ -241,5 +243,17 @@ class KnowledgePatterns extends Component
     public function render()
     {
         return view('livewire.memory.knowledge-patterns');
+    }
+
+    /**
+     * Gives a row the loose shape the computed properties declare. The rows are built as exact shapes, and a collection's element
+     * type is not covariant, so the declared `array<string, mixed>` needs this one place to say so.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private static function widen(array $row): array
+    {
+        return $row;
     }
 }

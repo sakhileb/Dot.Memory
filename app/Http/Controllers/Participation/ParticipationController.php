@@ -300,7 +300,7 @@ class ParticipationController extends Controller
                 'granted' => (bool) $consent?->granted,
                 'granted_at' => $consent?->granted_at?->toIso8601ZuluString(),
                 'revoked_at' => $consent?->revoked_at?->toIso8601ZuluString(),
-                'source' => $consent?->source ?? 'infodot',
+                'source' => $consent->source ?? 'infodot',
             ],
         ];
     }

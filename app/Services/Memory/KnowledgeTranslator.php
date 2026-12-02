@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
  * philosophy -- never show users how memory is stored; show what the
  * system remembers. No output string may contain component keys,
  * signatures, sev codes, or any other internal vocabulary.
+ *
+ * @phpstan-type Human array{headline: string, what_happened: string, what_was_learned: string, why_it_matters: string, severity_label: string, status_label: string, platform_label: string, trust: array{label: string, explanation: string}}
  */
 class KnowledgeTranslator
 {
@@ -50,7 +52,7 @@ class KnowledgeTranslator
     /**
      * @param  array{occurrences: int, resolved: int, rolled_back: int}|null  $history
      *                                                                                  Same-signature history for the trust verdict; null renders neutral trust.
-     * @return array{headline: string, what_happened: string, what_was_learned: string, why_it_matters: string, severity_label: string, status_label: string, platform_label: string, trust: array{label: string, explanation: string}}
+     * @return Human
      */
     public function translate(OpsIncident $incident, ?array $history = null): array
     {

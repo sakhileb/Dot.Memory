@@ -16,6 +16,8 @@ use Livewire\Component;
  * what it learned recently, and how that knowledge is being used --
  * answered from the guardian's real incident archive, translated to
  * human language. Never raw records, never internal vocabulary.
+ *
+ * @phpstan-import-type Human from \App\Services\Memory\KnowledgeTranslator
  */
 class KnowledgeOverview extends Component
 {
@@ -42,7 +44,7 @@ class KnowledgeOverview extends Component
      * as five things learned when it is one thing learned five times. The
      * repeat count says so explicitly instead.
      *
-     * @return Collection<int, array{incident: OpsIncident, human: array<string, mixed>, occurrences: int}>
+     * @return Collection<int, array{incident: OpsIncident, human: Human, occurrences: int}>
      */
     #[Computed]
     public function recentKnowledge(): Collection
