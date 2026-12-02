@@ -21,7 +21,7 @@
         :tone="$tone"
         :state="$a['headline']"
         :detail="$a['detail']"
-        :meta="$this->coverage['platforms'].' platforms · last signal '.$this->coverage['last_seen']"
+        :meta="$this->coverage['platforms'].' '.\Illuminate\Support\Str::plural('platform', $this->coverage['platforms']).' · last signal '.$this->coverage['last_seen']"
         :link-label="$a['link']['label'] ?? null"
         :link-href="$a['link']['url'] ?? null"
     />
